@@ -6,3 +6,7 @@ release/*.zip
 PixelOS_18.0_Global_daisy_20261209_OFFICIAL/
 *.img
 *.zip
+!recovery/PixelOSRecovery_daisy.img
+kernel_daisy
+download.html
+PixelOS_18.0_Global_daisy_20261209_OFFICIAL.zip.sha256sum

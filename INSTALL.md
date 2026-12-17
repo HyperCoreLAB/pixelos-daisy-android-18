@@ -1,0 +1,76 @@
+# Installation Guide — Google PixelOS Android 18 for Xiaomi Mi A2 Lite (`daisy`)
+
+> ⚠️ **Prerequisites:**
+> - Unlocked bootloader on Xiaomi Mi A2 Lite (`daisy`)
+> - Latest `adb` and `fastboot` (Android Platform Tools) installed on your PC
+> - Battery charged to at least **50%**
+> - Back up all important data before a clean flash
+
+---
+
+## 📦 Downloads
+
+Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest):
+1. `Google_PixelOS_Android18_daisy.zip` — Complete flashable ROM (includes `boot.img`, `system.img`, `vendor.img`, white Google `splash.img`, Recovery installer, and Fastboot scripts)
+2. `PixelOSRecovery_daisy.img` — Official PixelOS Recovery for `daisy` (also included in `recovery/PixelOSRecovery_daisy.img`)
+
+---
+
+## Method 1: Recovery Installation (Recommended — PixelOS Recovery / OrangeFox / TWRP)
+
+1. **Boot into Fastboot mode** (hold **Volume Down + Power**):
+   ```bash
+   fastboot boot recovery/PixelOSRecovery_daisy.img
+   ```
+   *(Or flash recovery permanently if desired, or boot directly into your installed OrangeFox/TWRP.)*
+
+2. **Format Data (Required for Clean Install):**
+   - In Recovery, go to **Factory Reset → Format data/factory reset** (or **Wipe → Format Data → type `yes`** in TWRP/OrangeFox).
+
+3. **Flash the ROM ZIP:**
+   - **Via ADB Sideload:**
+     ```bash
+     adb sideload Google_PixelOS_Android18_daisy.zip
+     ```
+   - **Or via Internal Storage / SD Card:** Copy `Google_PixelOS_Android18_daisy.zip` to your device and install it from Recovery.
+   - The built-in `update-binary` automatically streams `splash.img`, `vendor.img`, `system.img`, and `boot.img` to your inactive A/B slot, performs **post-write eMMC SHA-256 readback verification**, and switches the active slot.
+
+4. **Reboot to System:**
+   - Select **Reboot System Now**. First boot takes ~60–90 seconds.
+
+---
+
+## Method 2: Fastboot Installation (PC — Linux / macOS / Windows)
+
+1. **Extract** `Google_PixelOS_Android18_daisy.zip` to a folder on your PC.
+2. **Reboot `daisy` to Fastboot mode** (hold **Volume Down + Power**).
+3. **Run the included flasher script:**
+   - **Linux / macOS:**
+     ```bash
+     chmod +x flash_fastboot.sh
+     ./flash_fastboot.sh
+     ```
+   - **Windows:**
+     Double-click `flash_fastboot.bat`
+   - **Or run commands manually:**
+     ```bash
+     fastboot set_active a
+     fastboot flash splash images/splash.img
+     fastboot flash boot_a images/boot.img
+     fastboot flash vendor_a images/vendor.img
+     fastboot flash system_a images/system.img
+     # For clean install from another ROM:
+     fastboot -w
+     fastboot reboot
+     ```
+
+---
+
+## ✅ Post-Install Tips
+
+- **Default SMS App:** Google Messages (`PrebuiltBugle`) is supported out of the box; set it as default if prompted on first launch.
+- **Wallpaper & Style:** Long-press the home screen → **Wallpaper & style** to customize Pixel wallpapers, lock screen clock, and Material You colors.
+- **Verify Integrity:** Before flashing, you can verify your download against `Google_PixelOS_Android18_daisy.zip.sha256`:
+  ```bash
+  sha256sum -c Google_PixelOS_Android18_daisy.zip.sha256
+  ```
