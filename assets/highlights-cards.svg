@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 370" width="100%" role="img" aria-label="PixelOS Android 18 Engineering Highlights">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="50%" stop-color="#0E1629"/>
+      <stop offset="100%" stop-color="#070B14"/>
+    </linearGradient>
+    <linearGradient id="c1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4285F4" stop-opacity="0.22"/><stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="c2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34A853" stop-opacity="0.22"/><stop offset="100%" stop-color="#065F46" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="c3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBC05" stop-opacity="0.20"/><stop offset="100%" stop-color="#92400E" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="c4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EA4335" stop-opacity="0.22"/><stop offset="100%" stop-color="#991B1B" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="c5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.22"/><stop offset="100%" stop-color="#581C87" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="c6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.22"/><stop offset="100%" stop-color="#164E63" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="33%" stop-color="#EA4335"/>
+      <stop offset="66%" stop-color="#FBBC05"/>
+      <stop offset="100%" stop-color="#34A853"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .pulse { animation: glow 4s ease-in-out infinite alternate; }
+    @keyframes glow { from { opacity: 0.75; } to { opacity: 1; } }
+  </style>
+  <rect width="1100" height="370" rx="20" fill="url(#bg)" stroke="url(#bar)" stroke-opacity="0.4" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1100" height="4" rx="2" fill="url(#bar)"/>
+
+  <!-- Row 1 -->
+  <g transform="translate(26, 26)" class="pulse">
+    <rect width="332" height="150" rx="16" fill="url(#c1)" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="94" height="22" rx="11" fill="#4285F4" fill-opacity="0.25"/>
+    <text x="65" y="33" text-anchor="middle" fill="#93C5FD" class="t" font-size="11" font-weight="700">BROWSER FIX</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">Chrome &amp; Chromium Ready</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">NativeOnlySandboxedProcessService redirected</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">cleanly in services.jar with Linux 4.9 AppZygote</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">guards. Zero renderer crashes.</text>
+  </g>
+
+  <g transform="translate(384, 26)">
+    <rect width="332" height="150" rx="16" fill="url(#c2)" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="94" height="22" rx="11" fill="#34A853" fill-opacity="0.25"/>
+    <text x="65" y="33" text-anchor="middle" fill="#86EFAC" class="t" font-size="11" font-weight="700">GRAPHICS</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">Silky UI &amp; Zero Flicker</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">Disabled 89 px Control Center blur stalling</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">Adreno 506 and fixed HWC MDP composition</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">blank-display flicker on app transitions.</text>
+  </g>
+
+  <g transform="translate(742, 26)">
+    <rect width="332" height="150" rx="16" fill="url(#c3)" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="94" height="22" rx="11" fill="#FBBC05" fill-opacity="0.25"/>
+    <text x="65" y="33" text-anchor="middle" fill="#FDE047" class="t" font-size="11" font-weight="700">THERMALS</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">Cool CPU &amp; Fast I/O</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">Fixed post-unlock 2.016 GHz lock in init.qcom.rc,</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">restored 652 MHz idle scaling, tuned 128 KB</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">eMMC read-ahead, and capped bg dex2oat.</text>
+  </g>
+
+  <!-- Row 2 -->
+  <g transform="translate(26, 196)">
+    <rect width="332" height="150" rx="16" fill="url(#c4)" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="94" height="22" rx="11" fill="#EA4335" fill-opacity="0.25"/>
+    <text x="65" y="33" text-anchor="middle" fill="#FCA5A5" class="t" font-size="11" font-weight="700">MEMORY</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">2.0 GB LZ4 ZRAM</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">Zero-stall page-cluster=0 with balanced non-PSI</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">LMKD thresholds and AOT speed-profile builds</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">so everyday multitasking stays responsive.</text>
+  </g>
+
+  <g transform="translate(384, 196)">
+    <rect width="332" height="150" rx="16" fill="url(#c5)" stroke="#C084FC" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="110" height="22" rx="11" fill="#A855F7" fill-opacity="0.25"/>
+    <text x="73" y="33" text-anchor="middle" fill="#D8B4FE" class="t" font-size="11" font-weight="700">PIXEL EXPERIENCE</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">Gemini &amp; Google Messages</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">Original Google-signed PrebuiltBugle.apk built in,</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">PIXEL_2025_EXPERIENCE sysconfig enabled, and</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">crash-free Google Wallpaper &amp; Style.</text>
+  </g>
+
+  <g transform="translate(742, 196)">
+    <rect width="332" height="150" rx="16" fill="url(#c6)" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="18" y="18" width="102" height="22" rx="11" fill="#06B6D4" fill-opacity="0.25"/>
+    <text x="69" y="33" text-anchor="middle" fill="#67E8F9" class="t" font-size="11" font-weight="700">VISUAL POLISH</text>
+    <text x="18" y="66" fill="#F8FAFC" class="t" font-size="16" font-weight="700">White Pixel Boot &amp; Icons</text>
+    <text x="18" y="92" fill="#CBD5E1" class="t" font-size="12.5">Pure white #FFFFFF RLE24 Google G splash,</text>
+    <text x="18" y="110" fill="#CBD5E1" class="t" font-size="12.5">matching 1080x2280 white boot animation,</text>
+    <text x="18" y="128" fill="#CBD5E1" class="t" font-size="12.5">circular Pixel icons, and full-bleed Camera icon.</text>
+  </g>
+</svg>
