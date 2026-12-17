@@ -16,7 +16,9 @@ Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelo
 
 ---
 
-## Method 1: Recovery Installation (Recommended — PixelOS Recovery / OrangeFox / TWRP)
+## Method 1: Recovery Installation (Recommended — OrangeFox / TWRP)
+
+> ℹ️ **ADB Sideload Note:** Use **OrangeFox** or **TWRP** for `adb sideload Google_PixelOS_Android18_daisy.zip` (stock AOSP/PixelOS Recovery enforces OTA signature checks on unsigned `update-binary` ZIPs). For PC flashing without any custom recovery, use **Method 2 (Fastboot)** below.
 
 1. **Boot into Fastboot mode** (hold **Volume Down + Power**):
    ```bash
@@ -74,3 +76,21 @@ Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelo
   ```bash
   sha256sum -c Google_PixelOS_Android18_daisy.zip.sha256
   ```
+
+---
+
+## 🔓 Optional: How to Root (Magisk — Tested & Verified)
+
+Magisk v31.1 is tested and verified on `Google_PixelOS_Android18_daisy.zip` (`images/boot.img`).
+
+1. **Install Magisk:** Download `Magisk-v31.1.apk` from `root/Magisk-v31.1.apk` (or the [GitHub Release](https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest)) and install it on `daisy`.
+2. **Patch `boot.img`:**
+   - Extract `images/boot.img` from `Google_PixelOS_Android18_daisy.zip` and copy it to your phone.
+   - Open **Magisk** → **Install** → **Select and Patch a File** → select `boot.img`.
+3. **Flash the patched boot image in Fastboot:**
+   ```bash
+   fastboot flash boot_a magisk_patched-*.img
+   fastboot reboot
+   ```
+   *(If your active slot is `b`, use `fastboot flash boot_b magisk_patched-*.img`.)*
+4. **To Unroot:** Flash the stock `images/boot.img` back to `boot_a` (or `boot_b`) and uninstall the Magisk app.

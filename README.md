@@ -40,6 +40,8 @@ pixelos-daisy-android-18/
 ├── SECURITY_UPDATE.md                # Security patch notes
 ├── recovery/
 │   └── PixelOSRecovery_daisy.img     # Custom PixelOS Recovery image for daisy (25 MB)
+├── root/
+│   └── Magisk-v31.1.apk              # Verified Magisk APK for optional rooting (36 MB)
 ├── scripts/
 │   ├── build_pixelos_images.sh       # System & vendor ext4 image build pipeline
 │   └── update_security_patch.sh      # Security patch level updater
