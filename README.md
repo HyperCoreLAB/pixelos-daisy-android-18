@@ -129,17 +129,26 @@ pixelos-daisy-android-18/
   <img src="assets/sec-support.svg" alt="Community Support — Support Continued Development" width="100%"/>
 </p>
 
-Building and refining this Android 18 ROM for the Xiaomi Mi A2 Lite took seven consecutive days of late nights, debugging, testing, and countless flashes — often skipping meals just to hunt down kernel, graphics, memory, and framework bugs so `daisy` could run cleanly and reliably.
+### Behind the Build — Why Your Support Matters
 
-Try the ROM on your device first. If it brings new life to your Mi A2 Lite and you would like to support continued updates and maintenance, any contribution is deeply appreciated.
+Keeping a 2018 Snapdragon 625 phone running **Android 18** smoothly is not a weekend copy-paste job. This build took **seven consecutive days** of late-night debugging, binary tracing, and countless flashes — often skipping meals just to hunt down real framework, memory, thermal, and graphics bottlenecks so `daisy` could run cleanly without cutting corners.
+
+Everything here is **100% free, open, and ad-free** for the entire community.
+
+- **Try the ROM on your device first.** See how smooth Android 18 feels on your Xiaomi Mi A2 Lite.
+- **Just visiting out of curiosity?** If seeing Android 18 alive and responsive on a Snapdragon 625 made you smile — or if this build gave your old phone a brand-new life — consider buying the developer a coffee or a meal.
+- **What your contribution directly funds:** ongoing bug fixes, monthly Android security patches, deeper battery and thermal tuning, and keeping future Android releases alive for `daisy`.
+
+Even a small tip goes a long way and genuinely motivates the next release.
 
 <p align="center">
   <img src="assets/bkash-bangla-qr.jpg" alt="bKash Bangla QR - 01934169243" width="320"/>
 </p>
 
 <p align="center">
-  <strong>bKash / Bangla QR (Bangladesh):</strong> <code>01934169243</code><br/>
-  Scan the Bangla QR above with bKash or any supported Bangladeshi banking app.
+  <strong>bKash / Bangla QR (Send Money — Bangladesh):</strong> <code>01934169243</code><br/>
+  Open <strong>bKash</strong> or any supported Bangladeshi banking app and scan the Bangla QR above.<br/>
+  <em>Thank you for believing in independent development and keeping <code>daisy</code> alive.</em>
 </p>
 
 ---
