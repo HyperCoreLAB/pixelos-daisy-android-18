@@ -31,6 +31,34 @@ Rather than stripping away features to chase synthetic benchmarks, every bottlen
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
+## Live Screenshots
+
+<p align="center">
+  <img src="assets/screenshots-carousel.svg" alt="Google PixelOS Android 18 Auto-Sliding Screenshots" width="100%"/>
+</p>
+
+<details>
+<summary>View all 15 full-resolution screenshots</summary>
+<br/>
+
+| Android 18 | Gemini &amp; Circle to Search | Pixel App Drawer | Quick Settings | Notification Shade |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/screenshots/01-android-18.jpg" width="160"/> | <img src="assets/screenshots/02-home-gemini.jpg" width="160"/> | <img src="assets/screenshots/03-app-drawer.jpg" width="160"/> | <img src="assets/screenshots/04-quick-settings.jpg" width="160"/> | <img src="assets/screenshots/05-notifications-shade.png" width="160"/> |
+
+| Wallpaper &amp; Style | Build &amp; Kernel 4.9 | System Settings | Google Play Store | Default Apps |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/screenshots/06-icon-shapes.jpg" width="160"/> | <img src="assets/screenshots/07-about-android18.jpg" width="160"/> | <img src="assets/screenshots/08-system-updates.jpg" width="160"/> | <img src="assets/screenshots/09-play-store.jpg" width="160"/> | <img src="assets/screenshots/10-apps-default.jpg" width="160"/> |
+
+| Battery | Sound &amp; Vibration | Notifications | Security &amp; Fingerprint | System Gestures |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/screenshots/11-battery.jpg" width="160"/> | <img src="assets/screenshots/12-sound-vibration.jpg" width="160"/> | <img src="assets/screenshots/13-notifications.jpg" width="160"/> | <img src="assets/screenshots/14-security-privacy.jpg" width="160"/> | <img src="assets/screenshots/15-gestures.jpg" width="160"/> |
+
+</details>
+
+<p align="center">
+  <img src="assets/divider.svg" alt="" width="100%"/>
+</p>
+
 ## Engineering Highlights & Verified Fixes
 
 | Subsystem | Root-Cause Fix Applied |
@@ -58,7 +86,9 @@ pixelos-daisy-android-18/
 ├── assets/
 │   ├── hero-banner.svg               # Animated SVG header banner
 │   ├── divider.svg                   # Animated gradient section divider
-│   └── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
+│   ├── screenshots-carousel.svg      # Auto-sliding SVG screenshot carousel for GitHub
+│   ├── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
+│   └── screenshots/                  # 15 full-resolution live device screenshots
 ├── recovery/
 │   └── PixelOSRecovery_daisy.img     # PixelOS Recovery image for daisy (25 MB)
 ├── root/

@@ -458,6 +458,104 @@
       50% { transform: translateY(-8px); }
     }
 
+    /* Auto-Sliding Screenshot Carousel */
+    .carousel-shell {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      padding: 28px 0 24px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .carousel-shell::before,
+    .carousel-shell::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 90px;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .carousel-shell::before {
+      left: 0;
+      background: linear-gradient(90deg, #090D16, transparent);
+    }
+    .carousel-shell::after {
+      right: 0;
+      background: linear-gradient(270deg, #090D16, transparent);
+    }
+    .carousel-track {
+      display: flex;
+      gap: 22px;
+      width: max-content;
+      animation: autoSlide 44s linear infinite;
+      will-change: transform;
+    }
+    .carousel-shell:hover .carousel-track {
+      animation-play-state: paused;
+    }
+    @keyframes autoSlide {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .shot-card {
+      flex: 0 0 196px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .shot-card:hover {
+      transform: translateY(-8px) scale(1.03);
+    }
+    .phone-frame {
+      width: 196px;
+      padding: 6px;
+      border-radius: 26px;
+      background: linear-gradient(145deg, rgba(96, 165, 250, 0.35), rgba(167, 139, 250, 0.2), rgba(52, 211, 153, 0.35));
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+    }
+    .phone-frame img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 19;
+      object-fit: cover;
+      border-radius: 21px;
+      background: #020617;
+    }
+    .shot-caption {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #CBD5E1;
+      text-align: center;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-height: 90vh;
+      max-width: 92vw;
+      border-radius: 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
     footer {
       border-top: 1px solid var(--border);
       padding: 36px 24px 48px;
@@ -493,6 +591,7 @@
         <span>Google PixelOS 18 · daisy</span>
       </a>
       <div class="nav-links">
+        <a href="#screenshots">Screenshots</a>
         <a href="#features">Highlights</a>
         <a href="#install">Installation</a>
         <a href="#tree">Repository</a>
@@ -545,6 +644,16 @@
         <div class="stat-label">Sandboxed Renderers Fixed</div>
       </div>
     </div>
+
+    <div class="divider"></div>
+
+    <section id="screenshots" class="reveal">
+      <h2 class="sec-title">Live Screenshots on Xiaomi Mi A2 Lite</h2>
+      <p class="sec-sub">Captured directly on hardware. Hover to pause or click any screenshot to view full size.</p>
+      <div class="carousel-shell">
+        <div class="carousel-track" id="screenshotTrack"></div>
+      </div>
+    </section>
 
     <div class="divider"></div>
 
@@ -736,6 +845,46 @@
         setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
       });
     });
+  </script>
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img id="lightboxImg" src="" alt="Screenshot preview" />
+  </div>
+
+  <script>
+    // Auto-Sliding Screenshot Carousel (seamless 2x loop + lightbox)
+    const screenshots = [
+      { src: 'assets/screenshots/01-android-18.jpg', label: 'Android 18' },
+      { src: 'assets/screenshots/02-home-gemini.jpg', label: 'Gemini & Circle to Search' },
+      { src: 'assets/screenshots/03-app-drawer.jpg', label: 'Pixel App Drawer' },
+      { src: 'assets/screenshots/04-quick-settings.jpg', label: 'Quick Settings' },
+      { src: 'assets/screenshots/05-notifications-shade.png', label: 'Notification Shade' },
+      { src: 'assets/screenshots/06-icon-shapes.jpg', label: 'Wallpaper & Style' },
+      { src: 'assets/screenshots/07-about-android18.jpg', label: 'Build & Kernel 4.9' },
+      { src: 'assets/screenshots/08-system-updates.jpg', label: 'System Settings' },
+      { src: 'assets/screenshots/09-play-store.jpg', label: 'Google Play Store' },
+      { src: 'assets/screenshots/10-apps-default.jpg', label: 'Default Apps' },
+      { src: 'assets/screenshots/11-battery.jpg', label: 'Battery' },
+      { src: 'assets/screenshots/12-sound-vibration.jpg', label: 'Sound & Vibration' },
+      { src: 'assets/screenshots/13-notifications.jpg', label: 'Notifications' },
+      { src: 'assets/screenshots/14-security-privacy.jpg', label: 'Security & Fingerprint' },
+      { src: 'assets/screenshots/15-gestures.jpg', label: 'System Gestures' }
+    ];
+    const track = document.getElementById('screenshotTrack');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    [...screenshots, ...screenshots].forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'shot-card';
+      card.innerHTML = `<div class="phone-frame"><img src="${item.src}" alt="${item.label}" loading="lazy"/></div><span class="shot-caption">${item.label}</span>`;
+      card.addEventListener('click', () => {
+        lightboxImg.src = item.src;
+        lightboxImg.alt = item.label;
+        lightbox.classList.add('open');
+      });
+      track.appendChild(card);
+    });
+    lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lightbox.classList.remove('open'); });
   </script>
 </body>
 </html>
