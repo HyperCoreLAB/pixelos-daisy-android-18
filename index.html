@@ -162,6 +162,32 @@
       opacity: 1;
       transform: translateY(0) scale(1);
     }
+    .sec-title, .sec-sub {
+      opacity: 0;
+      transform: translateY(22px);
+      clip-path: inset(0 0 100% 0);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                  clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible .sec-title,
+    .reveal.visible .sec-sub {
+      opacity: 1;
+      transform: translateY(0);
+      clip-path: inset(0 0 0% 0);
+    }
+    .reveal.visible .sec-sub { transition-delay: 0.12s; }
+    .hero-g-emblem {
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.06), 0 16px 40px rgba(66, 133, 244, 0.35);
+      animation: floatQr 4.5s ease-in-out infinite;
+    }
 
     /* Hero */
     .hero {
@@ -603,6 +629,14 @@
 
   <main class="container">
     <section class="hero reveal">
+      <div class="hero-g-emblem" aria-hidden="true">
+        <svg width="42" height="42" viewBox="0 0 24 24">
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.76 2.91c2.2-2.03 3.66-5.02 3.66-8.73z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+          <path fill="#34A853" d="M12 23c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.91c-1.08.72-2.45 1.16-4.17 1.16-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        </svg>
+      </div>
       <div class="badge"><span class="dot"></span> Android 18 (SDK 37) · Xiaomi Mi A2 Lite (daisy)</div>
       <h1>Google PixelOS Android 18<br/>Built for Xiaomi Mi A2 Lite</h1>
       <p>

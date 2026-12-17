@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20Release-4285F4?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release"/>
+    <img src="https://img.shields.io/badge/Download-Latest%20Release-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
   </a>
   <a href="INSTALL.md">
     <img src="https://img.shields.io/badge/Guide-Installation%20%26%20Root-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Installation Guide"/>
@@ -19,11 +19,13 @@
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
-## Overview
+<p align="left">
+  <img src="assets/sec-overview.svg" alt="Overview — Built Cleanly for Xiaomi Mi A2 Lite" width="100%"/>
+</p>
 
-**Google PixelOS Android 18 for Xiaomi Mi A2 Lite (`daisy`)** is a carefully engineered build bringing a modern, authentic Google Pixel Android 18 experience to the Snapdragon 625 (MSM8953 / Adreno 506) platform on Linux 4.9.
+**Google PixelOS Android 18 for Xiaomi Mi A2 Lite (`daisy`)** is an engineered, hardware-verified build bringing a clean, authentic Google Pixel Android 18 experience to the Snapdragon 625 (MSM8953 / Adreno 506) platform on Linux 4.9.
 
-Rather than stripping away features to chase synthetic benchmarks, every bottleneck on `daisy` was traced to its actual root cause and fixed cleanly at the framework, vendor, and system level — keeping full Pixel functionality intact while delivering stable thermals, responsive UI navigation, and reliable everyday performance.
+Rather than stripping away features to chase synthetic numbers, every bottleneck on `daisy` was diagnosed down to its root cause and resolved cleanly at the framework, vendor, and system level — preserving full Pixel functionality while delivering cool thermals, generous free memory, and smooth everyday performance.
 
 > **First-Boot Recommendation:** After signing in to the Google Play Store, install **Google Chrome** and **Files by Google** directly from the Play Store. Chrome and all Chromium-based browsers work out of the box with sandboxed renderers active.
 
@@ -31,7 +33,9 @@ Rather than stripping away features to chase synthetic benchmarks, every bottlen
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
-## Live Screenshots
+<p align="left">
+  <img src="assets/sec-screenshots.svg" alt="Live Hardware Capture — Screenshots on PixelOS Android 18" width="100%"/>
+</p>
 
 <p align="center">
   <img src="assets/screenshots-carousel.svg" alt="Google PixelOS Android 18 Auto-Sliding Screenshots" width="100%"/>
@@ -57,7 +61,9 @@ Rather than stripping away features to chase synthetic benchmarks, every bottlen
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
-## Engineering Highlights & Verified Fixes
+<p align="left">
+  <img src="assets/sec-engineering.svg" alt="Root-Cause Engineering — Verified System, Memory and Graphics Fixes" width="100%"/>
+</p>
 
 <p align="center">
   <img src="assets/highlights-cards.svg" alt="Engineering Highlights Cards" width="100%"/>
@@ -65,11 +71,12 @@ Rather than stripping away features to chase synthetic benchmarks, every bottlen
 
 | Subsystem | Root-Cause Fix Applied |
 | :--- | :--- |
-| **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` compatibility guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
-| **Display & Control Center Smoothness** | Disabled the 89 px real-time Gaussian blur on `NotificationShade` (`persist.sysui.disableBlur=true`, `persist.sys.background_blur_supported=false`, and `BlurController` in `services.jar`), disabled SurfaceFlinger color management overhead, enabled `debug.hwui.render_dirty_regions=true`, and set `persist.hwc.mdpcomp.enable=false` to eliminate app open/close blank-display flicker on `daisy`. |
-| **Thermals, CPU Scaling & I/O** | Resolved a post-unlock `init.qcom.rc` bug (`sys.user.0.ce_available=true`) that permanently pinned all eight Cortex-A53 cores to 2.016 GHz and `read_ahead_kb` to 2048 KB. Restored clean 652 MHz idle scaling, tuned `schedutil` and eMMC queues (`read_ahead_kb=128`, `nr_requests=64`), adjusted `thermal-engine.conf` (`47°C` trip / `44°C` clear), and capped background `dex2oat` threads (`2`/`4`) so Play Store updates no longer stall the interface. |
-| **Memory & Multitasking** | Configured 2.0 GB LZ4 ZRAM (`zramsize=2147483648`, `page-cluster=0`, `swappiness=100`) paired with balanced non-PSI LMKD thresholds (`ro.lmk.use_minfree_levels=true`, `ro.lmk.kill_heaviest_task=false`) and AOT `speed` / `speed-profile` compilation for core system packages. |
-| **Google Messages & Gemini** | Bundled the original, unmodified Google-signed `PrebuiltBugle.apk` in `/system/product/priv-app/PrebuiltBugle/` so Google Messages survives clean flashes and runs with zero signature errors. Added `PIXEL_2021` through `PIXEL_2025_EXPERIENCE` sysconfig features and `ro.opa.eligible_device=true` for Gemini. |
+| **Zero App OOM Crashes** | Upgraded Dalvik/ART heap ceilings to `256m` / `512m` across `vendor/build.prop`, `system/build.prop`, and `product/build.prop`, eliminating `OutOfMemoryError` crashes in Meta Messenger, Facebook, and heavy apps. |
+| **Memory & App Management** | Tightened ART heap utilization (`0.75`, `minfree=2m`, `maxfree=8m`), locked non-PSI LMKD (`use_psi=false`, `kill_heaviest_task=false`), capped idle background caching (`max_cached_processes=12`), disabled Linux 4.9 `cached_apps_freezer` to prevent unkillable threads, and paired with 2.0 GB LZ4 ZRAM (`page-cluster=0`, `swappiness=100`). Verified **1.6 GB+ free RAM** at idle. |
+| **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
+| **Display & Control Center** | Disabled the 89 px real-time Gaussian blur on `NotificationShade` (`persist.sysui.disableBlur=true`, `persist.sys.background_blur_supported=false`, and `BlurController` in `services.jar`), disabled SurfaceFlinger color management overhead, enabled `debug.hwui.render_dirty_regions=true`, and set `persist.hwc.mdpcomp.enable=false` to eliminate app open/close blank-display flicker. |
+| **Thermals, CPU Scaling & I/O** | Resolved a post-unlock `init.qcom.rc` bug (`sys.user.0.ce_available=true`) that permanently pinned all eight Cortex-A53 cores to 2.016 GHz and `read_ahead_kb` to 2048 KB. Restored 652 MHz idle scaling, tuned `schedutil` and eMMC queues (`read_ahead_kb=128`, `nr_requests=64`), adjusted `thermal-engine.conf` (`47°C` trip / `44°C` clear), and capped background `dex2oat` threads (`2`/`4`). |
+| **Google Messages & Gemini** | Bundled the original, unmodified Google-signed `PrebuiltBugle.apk` in `/system/product/priv-app/PrebuiltBugle/` so Google Messages survives clean flashes with zero crashes. Added `PIXEL_2021` through `PIXEL_2025_EXPERIENCE` sysconfig features and `ro.opa.eligible_device=true` for Gemini. |
 | **Google Wallpaper & Style** | Removed the conflicting duplicate AOSP `ThemePicker.apk` that caused `SecurityException` crashes on `RecentWallpapersProvider`, leaving Google Pixel Wallpaper & Style as the sole, crash-free customization app. |
 | **Visual Polish** | Crafted a pure white (`#FFFFFF`) RLE24 Google "G" bootloader splash (`splash.img`), a matching 1080×2280 white Google "G" boot animation, circular Pixel icons, and a full-bleed Pixel Camera icon. |
 
@@ -77,7 +84,9 @@ Rather than stripping away features to chase synthetic benchmarks, every bottlen
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
-## Repository Structure
+<p align="left">
+  <img src="assets/sec-specs.svg" alt="Architecture and Tree — Repository Structure and Device Specs" width="100%"/>
+</p>
 
 ```text
 pixelos-daisy-android-18/
@@ -86,8 +95,10 @@ pixelos-daisy-android-18/
 ├── INSTALL.md                        # Step-by-step Recovery, Fastboot & Magisk root guide
 ├── SECURITY_UPDATE.md                # Security patch notes
 ├── assets/
-│   ├── hero-banner.svg               # Animated SVG header banner
+│   ├── hero-banner.svg               # Google-branded animated SVG hero banner
+│   ├── sec-*.svg                     # Kinetic animated section header SVGs
 │   ├── divider.svg                   # Animated gradient section divider
+│   ├── highlights-cards.svg          # Colorful animated feature bento cards
 │   ├── screenshots-carousel.svg      # Auto-sliding SVG screenshot carousel for GitHub
 │   ├── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
 │   └── screenshots/                  # 15 full-resolution live device screenshots
@@ -104,12 +115,6 @@ pixelos-daisy-android-18/
     └── README_ROOT_MAGISK_APATCH.txt
 ```
 
-<p align="center">
-  <img src="assets/divider.svg" alt="" width="100%"/>
-</p>
-
-## Device Specifications & Verification
-
 - **Device:** Xiaomi Mi A2 Lite (`daisy` / `daisy_sprout`)
 - **Platform:** Qualcomm Snapdragon 625 (MSM8953) with Adreno 506 GPU
 - **Display:** 1080 × 2280 FHD+ (60 Hz)
@@ -120,14 +125,16 @@ pixelos-daisy-android-18/
   <img src="assets/divider.svg" alt="" width="100%"/>
 </p>
 
-## Support the Project
+<p align="left">
+  <img src="assets/sec-support.svg" alt="Community Support — Support Continued Development" width="100%"/>
+</p>
 
-Building and refining this Android 18 ROM for the Xiaomi Mi A2 Lite took seven consecutive days of late nights, debugging, testing, and countless flashes — often skipping meals just to hunt down kernel, graphics, and framework bugs so `daisy` could run cleanly and reliably.
+Building and refining this Android 18 ROM for the Xiaomi Mi A2 Lite took seven consecutive days of late nights, debugging, testing, and countless flashes — often skipping meals just to hunt down kernel, graphics, memory, and framework bugs so `daisy` could run cleanly and reliably.
 
 Try the ROM on your device first. If it brings new life to your Mi A2 Lite and you would like to support continued updates and maintenance, any contribution is deeply appreciated.
 
 <p align="center">
-  <img src="assets/bkash-bangla-qr.jpg" alt="bKash Bangla QR - 01934169243" width="320" style="border-radius: 16px;"/>
+  <img src="assets/bkash-bangla-qr.jpg" alt="bKash Bangla QR - 01934169243" width="320"/>
 </p>
 
 <p align="center">
