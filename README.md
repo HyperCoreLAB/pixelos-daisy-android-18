@@ -10,6 +10,8 @@
 
 > **Google PixelOS Android 18 for daisy** brings the authentic Google Pixel experience on Android 18 to the Xiaomi Mi A2 Lite (`daisy` / MSM8953 / Adreno 506 / 1080×2280) with hardware MDP 60 FPS composition, full Chrome / Chromium compatibility on kernel 4.9, 2.0 GB LZ4 ZRAM multitasking, white Google Pixel splash & boot animation, and zero-crash Google Wallpaper & Style.
 
+> **Tip after first boot:** Install **Google Chrome** and **Files by Google** from the Google Play Store (Chrome & Chromium browsers work 100% out of the box).
+
 🌐 **Live Website:** Open [index.html](index.html) (or GitHub Pages) for the interactive animated showcase & download portal.  
 📖 **Installation Guide:** See [INSTALL.md](INSTALL.md) for complete Recovery & Fastboot flashing instructions.  
 📦 **Downloads:** Grab the latest ROM ZIP & Recovery image from [GitHub Releases](https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest).

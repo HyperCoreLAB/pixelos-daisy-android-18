@@ -70,7 +70,8 @@ Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelo
 
 ## ✅ Post-Install Tips
 
-- **Default SMS App:** Google Messages (`PrebuiltBugle`) is supported out of the box; set it as default if prompted on first launch.
+- **Install Chrome & Files by Google:** After first boot and signing in to Google Play Store, install **Google Chrome** and **Files by Google** directly from the Play Store for the best browsing and file management experience.
+- **Default SMS App:** Google Messages (`PrebuiltBugle`) is pre-installed out of the box; set it as default if prompted on first launch.
 - **Wallpaper & Style:** Long-press the home screen → **Wallpaper & style** to customize Pixel wallpapers, lock screen clock, and Material You colors.
 - **Verify Integrity:** Before flashing, you can verify your download against `Google_PixelOS_Android18_daisy.zip.sha256`:
   ```bash
