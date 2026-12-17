@@ -38,7 +38,7 @@ Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelo
    - The built-in `update-binary` automatically streams `splash.img`, `vendor.img`, `system.img`, and `boot.img` to your inactive A/B slot, performs **post-write eMMC SHA-256 readback verification**, and switches the active slot.
 
 4. **Reboot to System:**
-   - Select **Reboot System Now**. First boot takes ~60–90 seconds.
+   - **Normal A/B Behavior:** Right after `adb sideload` finishes, your phone may automatically reboot **back into Recovery** once (this is normal on A/B devices like `daisy` because the installer switches the active slot). Simply select **Reboot System Now** from Recovery to boot into Android 18. First boot takes ~60–90 seconds.
 
 ---
 
