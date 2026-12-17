@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 10" width="1200" height="10">
+  <defs>
+    <linearGradient id="divGrad" x1="0%" y1="0%" x2="200%" y2="0%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="25%" stop-color="#EA4335"/>
+      <stop offset="50%" stop-color="#FBBC04"/>
+      <stop offset="75%" stop-color="#34A853"/>
+      <stop offset="100%" stop-color="#4285F4"/>
+      <animateTransform attributeName="gradientTransform" type="translate" from="-1 0" to="0 0" dur="5s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="3" width="1200" height="4" rx="2" fill="url(#divGrad)"/>
+</svg>
