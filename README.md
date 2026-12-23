@@ -81,11 +81,14 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 | **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
 | **Google Messages, Wallpaper & Visual Polish** | Bundled unmodified Google-signed `PrebuiltBugle.apk`, removed conflicting AOSP `ThemePicker.apk`, added `PIXEL_2026_EXPERIENCE` + `ro.opa.eligible_device=true` for Gemini, and crafted pure white (`#FFFFFF`) Google "G" `splash.img` and 1080×2280 boot animation. |
 
-### Release Notes & Known Behavior
+### Release Notes & Known Notes
 
-- **Flashing & Mandatory Format Data:** Works via **ADB sideload** and **SD card / Internal Storage** on PixelOS Recovery, OrangeFox, and TWRP, as well as the included Fastboot scripts (`flash_fastboot.sh` / `flash_fastboot.bat`). **Format Data is mandatory** when coming from another ROM (unencrypted `/data`); see [INSTALL.md](INSTALL.md) for the full verified guide and safe revert steps.
-- **Video Encoding (`screenrecord`):** Hardware video **decoding** (`OMX.qcom.video.decoder.*` via Venus) is fully active. Video **encoding** (such as `screenrecord`) uses software `c2.android.avc.encoder` because Android 18 removed `debug.stagefright.c2inputsurface` for legacy OMX surface encoders.
-- **Unlimited Google Photos Storage:** `pixelos_experience.xml` declares `PIXEL_2026_EXPERIENCE` alongside `NEXUS_PRELOAD` to keep modern Pixel and Gemini features working cleanly. For original-quality unlimited Google Photos backup, use a Photos-scoped Zygisk/KernelSU spoofing module (scoped strictly to `com.google.android.apps.photos`).
+- **Flashing & Mandatory Format Data:** Works via **ADB sideload** and **SD card / Internal Storage** on PixelOS Recovery, OrangeFox, and TWRP, as well as the included Fastboot scripts (`flash_fastboot.sh` / `flash_fastboot.bat`). **Format Data is mandatory** when switching from another ROM (unencrypted `/data`); see [INSTALL.md](INSTALL.md) for the full verified guide and safe revert steps.
+- **Numbered Notification Badges:** Enabled by default (`notification_badging=2`) and count active notifications per stock Android 18 behavior. Tapping the badge toggle inside Beta 1 Settings resets it to dot/off (`1`/`0`); restore numbered badges anytime with `adb shell settings put secure notification_badging 2`.
+- **Video Encoding (`screenrecord`):** Hardware video **decoding** (`OMX.qcom.video.decoder.*` via Venus) is fully active for playback. Video **encoding** (such as `screenrecord`) uses software `c2.android.avc.encoder` because Android 18 filters legacy OMX surface encoders.
+- **Vulkan & Flutter / bKash QR Camera:** Legacy 2018 `vulkan.msm8953.so` and `ro.hardware.vulkan=msm8953` are removed so Flutter apps (including bKash QR scanner) and all other apps run cleanly on native Adreno 506 OpenGL ES 3.2.
+- **Unlimited Google Photos Storage:** `pixelos_experience.xml` declares `PIXEL_2026_EXPERIENCE` alongside `NEXUS_PRELOAD` to keep modern Pixel and Gemini features working cleanly. For original-quality unlimited Google Photos backup, use a Photos-only Zygisk/KernelSU spoof module (scoped strictly to `com.google.android.apps.photos`).
+- **USSD / SIM Toolkit Dialogs:** USSD (`"USSD code running..."`) and SIM Toolkit / Class 0 flash dialogs use stock AOSP dark alert styling (`Theme.DeviceDefault.Dialog.Alert`).
 
 <p align="center">
   <img src="assets/divider.svg" alt="" width="100%"/>
