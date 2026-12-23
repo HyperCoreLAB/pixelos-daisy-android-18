@@ -71,14 +71,21 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 
 | Subsystem | Root-Cause Fix Applied |
 | :--- | :--- |
-| **Zero App OOM Crashes** | Upgraded Dalvik/ART heap ceilings to `256m` / `512m` across `vendor/build.prop`, `system/build.prop`, and `product/build.prop`, eliminating `OutOfMemoryError` crashes in Meta Messenger, Facebook, and heavy apps. |
-| **Memory & App Management** | Tightened ART heap utilization (`0.75`, `minfree=2m`, `maxfree=8m`), locked non-PSI LMKD (`use_psi=false`, `kill_heaviest_task=false`), capped idle background caching (`max_cached_processes=12`), disabled Linux 4.9 `cached_apps_freezer` to prevent unkillable threads, and paired with 2.0 GB LZ4 ZRAM (`page-cluster=0`, `swappiness=100`). Verified **1.6 GB+ free RAM** at idle. |
+| **In-Call Audio & Kernel `__close_range`** | Patched Linux 4.9 `Image` (`__close_range` upper-bound clamp) eliminating 100% sys CPU stalls, and patched `/vendor/lib/hw/audio.primary.msm8953.so` (`voice_start_call` / `voice_stop_call`) to start/stop both `VoiceMMode1` (`pcm34`) and `VoiceMMode2` (`pcm35`). Verified working earpiece/speaker and microphone on live calls. |
+| **Display, GPU & Zero Dark Flicker** | Confirmed native Adreno 506 OpenGL ES 3.2 (`skiagl`, `ro.hwui.use_vulkan=false`), reverted SurfaceFlinger layer caching to eliminate 60 Hz `mdss_fb_atomic_commit_ioctl` (`ret:-22`) dark display flicker (**0.00%** Chrome scroll jank, **5.8%** SurfaceFlinger CPU), and persisted `wm disable-blur 1` (`Blur enabled: false`). |
+| **Memory, PSI LMKD & Responsiveness** | Configured **2.5 GB LZ4 ZRAM**, tuned PSI LMKD (`psi_partial_stall_ms=150`, `psi_complete_stall_ms=700`, `swap_free_low_percentage=10`, `thrashing_limit=100`, `max_cached_processes=24`) — verified **5/5 apps kept alive with 0 LMKD kills** — disabled unsupported `ro.dalvik.vm.enable_uffd_gc` on kernel 4.9, tuned `schedutil` wake/boost & eMMC `noop` queues (`302 MB/s`), and enabled heads-up notifications. |
+| **Venus Hardware Video Decoding** | Fixed Linux 4.9 `CONFIG_CMA_AREAS=8` overflow by patching `venus_region@0` in `boot.img` DTB to `removed-dma-pool` at `0x8f000000` (8 MiB, zero `/proc/iomem` overlap), and patched deprecated `0x2000` usage bit (`0x2900 -> 0x0900`) in 64-bit and 32-bit `libstagefright.so`. All `OMX.qcom.video.decoder.*` codecs (`avc`, `hevc`, `vp9`, `vp8`) render directly via HWC `DEVICE` overlay with `GRALLOC2_INVALID_BITS=0`. |
+| **Real Pixel Launcher & Android 18 Flags** | Integrated official Android 18 Beta 2 `NexusLauncherRelease.apk` with a signed `PixelRecentsOverlay.apk` (`Quickstep` Recents + `AiAiSearchUiService`, **0 crashes** across lock/unlock), and patched `flag.val` + `aconfig_flags.pb` to activate live `enable_notification_count_badge`, `app_launch_quick_affordances`, and `clock_stack_update`. |
+| **bKash QR & Flutter Camera Preview** | Removed legacy 2018 Adreno 506 `vulkan.msm8953.so` and `ro.hardware.vulkan=msm8953` so Flutter Impeller uses native Adreno 506 OpenGL ES 3.2 instead of failing `AHardwareBuffer` Vulkan external texture import. Verified live camera preview and QR scanning in **bKash**, plus `cameralite`, WhatsApp, Messenger, and Instagram. |
+| **Universal Error-1-Free Recovery ZIP** | Built a static `aarch64` `update-binary` + bundled `busybox` installer (`installer/installer.sh`) with 512 MiB chunked images (fixing 32-bit `sh` `-1536 MiB` overflow and >2 GiB ZIP limits), direct active-slot flashing, eMMC SHA-256 readback verification, dirty-flash `/metadata/aconfig` cache cleanup, and whole-file OTA CMS signing matching `PixelOSRecovery_daisy.img`. |
 | **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
-| **Display & Control Center** | Disabled the 89 px real-time Gaussian blur on `NotificationShade` (`persist.sysui.disableBlur=true`, `persist.sys.background_blur_supported=false`, and `BlurController` in `services.jar`), disabled SurfaceFlinger color management overhead, enabled `debug.hwui.render_dirty_regions=true`, and set `persist.hwc.mdpcomp.enable=false` to eliminate app open/close blank-display flicker. |
-| **Thermals, CPU Scaling & I/O** | Resolved a post-unlock `init.qcom.rc` bug (`sys.user.0.ce_available=true`) that permanently pinned all eight Cortex-A53 cores to 2.016 GHz and `read_ahead_kb` to 2048 KB. Restored 652 MHz idle scaling, tuned `schedutil` and eMMC queues (`read_ahead_kb=128`, `nr_requests=64`), adjusted `thermal-engine.conf` (`47°C` trip / `44°C` clear), and capped background `dex2oat` threads (`2`/`4`). |
-| **Google Messages & Gemini** | Bundled the original, unmodified Google-signed `PrebuiltBugle.apk` in `/system/product/priv-app/PrebuiltBugle/` so Google Messages survives clean flashes with zero crashes. Added `PIXEL_2021` through `PIXEL_2025_EXPERIENCE` sysconfig features and `ro.opa.eligible_device=true` for Gemini. |
-| **Google Wallpaper & Style** | Removed the conflicting duplicate AOSP `ThemePicker.apk` that caused `SecurityException` crashes on `RecentWallpapersProvider`, leaving Google Pixel Wallpaper & Style as the sole, crash-free customization app. |
-| **Visual Polish** | Crafted a pure white (`#FFFFFF`) RLE24 Google "G" bootloader splash (`splash.img`), a matching 1080×2280 white Google "G" boot animation, circular Pixel icons, and a full-bleed Pixel Camera icon. |
+| **Google Messages, Wallpaper & Visual Polish** | Bundled unmodified Google-signed `PrebuiltBugle.apk`, removed conflicting AOSP `ThemePicker.apk`, added `PIXEL_2026_EXPERIENCE` + `ro.opa.eligible_device=true` for Gemini, and crafted pure white (`#FFFFFF`) Google "G" `splash.img` and 1080×2280 boot animation. |
+
+### Release Notes & Known Behavior
+
+- **Flashing & Mandatory Format Data:** Works via **ADB sideload** and **SD card / Internal Storage** on PixelOS Recovery, OrangeFox, and TWRP, as well as the included Fastboot scripts (`flash_fastboot.sh` / `flash_fastboot.bat`). **Format Data is mandatory** when coming from another ROM (unencrypted `/data`); see [INSTALL.md](INSTALL.md) for the full verified guide and safe revert steps.
+- **Video Encoding (`screenrecord`):** Hardware video **decoding** (`OMX.qcom.video.decoder.*` via Venus) is fully active. Video **encoding** (such as `screenrecord`) uses software `c2.android.avc.encoder` because Android 18 removed `debug.stagefright.c2inputsurface` for legacy OMX surface encoders.
+- **Unlimited Google Photos Storage:** `pixelos_experience.xml` declares `PIXEL_2026_EXPERIENCE` alongside `NEXUS_PRELOAD` to keep modern Pixel and Gemini features working cleanly. For original-quality unlimited Google Photos backup, use a Photos-scoped Zygisk/KernelSU spoofing module (scoped strictly to `com.google.android.apps.photos`).
 
 <p align="center">
   <img src="assets/divider.svg" alt="" width="100%"/>
@@ -102,12 +109,19 @@ pixelos-daisy-android-18/
 │   ├── screenshots-carousel.svg      # Auto-sliding SVG screenshot carousel for GitHub
 │   ├── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
 │   └── screenshots/                  # 15 full-resolution live device screenshots
+├── installer/
+│   ├── update-binary.c               # Static aarch64 recovery launcher source
+│   ├── update-binary                 # Compiled static aarch64 recovery launcher
+│   ├── installer.sh                  # Chunked A/B active-slot flasher with SHA-256 readback
+│   └── busybox                       # Bundled static BusyBox (64-bit ash arithmetic)
 ├── recovery/
 │   └── PixelOSRecovery_daisy.img     # PixelOS Recovery image for daisy (25 MB)
 ├── root/
 │   └── Magisk-v31.1.apk              # Tested & verified Magisk APK for optional rooting
 ├── scripts/
 │   ├── build_pixelos_images.sh       # ext4 system & vendor image build pipeline
+│   ├── package_rom.sh                # Chunked flashable ZIP packager & signer
+│   ├── sign_ota_zip.py               # Whole-file Android OTA CMS ZIP signer
 │   └── update_security_patch.sh      # Security patch level updater
 └── release/
     ├── Google_PixelOS_Android18_daisy.zip.sha256

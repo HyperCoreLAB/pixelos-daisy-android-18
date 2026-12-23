@@ -1,5 +1,6 @@
 out/
 work/
+backups/
 release/*.img
 release/*.sparse
 release/*.zip

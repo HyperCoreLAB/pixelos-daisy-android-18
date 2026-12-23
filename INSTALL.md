@@ -1,48 +1,65 @@
 # Installation Guide — Google PixelOS Android 18 for Xiaomi Mi A2 Lite (`daisy`)
 
-> ⚠️ **Prerequisites:**
+> **Prerequisites:**
 > - Unlocked bootloader on Xiaomi Mi A2 Lite (`daisy`)
-> - Latest `adb` and `fastboot` (Android Platform Tools) installed on your PC
+> - Latest `adb` and `fastboot` (Android Platform Tools) on your PC
 > - Battery charged to at least **50%**
-> - Back up all important data before a clean flash
+> - Back up all important data before switching from another ROM
 
 ---
 
-## 📦 Downloads
+## Downloads
 
 Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest):
-1. `Google_PixelOS_Android18_daisy.zip` — Complete flashable ROM (includes `boot.img`, `system.img`, `vendor.img`, white Google `splash.img`, Recovery installer, and Fastboot scripts)
-2. `PixelOSRecovery_daisy.img` — Official PixelOS Recovery for `daisy` (also included in `recovery/PixelOSRecovery_daisy.img`)
+1. `Google_PixelOS_Android18_daisy.zip` — Complete signed flashable ROM (static aarch64 installer with bundled BusyBox, 512 MiB chunked images for universal TWRP / OrangeFox / PixelOS Recovery compatibility, post-write SHA-256 verification, and Fastboot scripts)
+2. `Google_PixelOS_Android18_daisy.zip.sha256` — Checksum file
+3. `PixelOSRecovery_daisy.img` — Matching PixelOS Android 18 Recovery (`boot.img` with matching OTA certificate)
+
+Verify your download before flashing:
+```bash
+sha256sum -c Google_PixelOS_Android18_daisy.zip.sha256
+```
 
 ---
 
-## Method 1: Recovery Installation (Recommended — OrangeFox / TWRP)
+## Method 1: Recovery Installation (PixelOS Recovery / OrangeFox / TWRP)
 
-> ℹ️ **ADB Sideload Note:** Use **OrangeFox** or **TWRP** for `adb sideload Google_PixelOS_Android18_daisy.zip` (stock AOSP/PixelOS Recovery enforces OTA signature checks on unsigned `update-binary` ZIPs). For PC flashing without any custom recovery, use **Method 2 (Fastboot)** below.
+Works via **both `adb sideload` and Internal Storage / SD Card** on PixelOS Recovery, OrangeFox, and TWRP.
 
-1. **Boot into Fastboot mode** (hold **Volume Down + Power**):
-   ```bash
-   fastboot boot recovery/PixelOSRecovery_daisy.img
-   ```
-   *(Or flash recovery permanently if desired, or boot directly into your installed OrangeFox/TWRP.)*
+> **Important (A/B Partition Safety):** On `daisy`, recovery lives inside `boot`. Always **temporarily boot** a recovery with `fastboot boot` when testing or switching ROMs instead of overwriting your working ROM's `boot` partition beforehand.
 
-2. **Format Data (Required for Clean Install):**
-   - In Recovery, go to **Factory Reset → Format data/factory reset** (or **Wipe → Format Data → type `yes`** in TWRP/OrangeFox).
-
-3. **Flash the ROM ZIP:**
-   - **Via ADB Sideload:**
+1. **Boot into Recovery:**
+   - If you already have **OrangeFox** or **TWRP** installed, reboot into Recovery (`Volume Up + Power`).
+   - Or from Fastboot (`Volume Down + Power`), temporarily boot PixelOS Recovery:
      ```bash
-     adb sideload Google_PixelOS_Android18_daisy.zip
+     fastboot boot PixelOSRecovery_daisy.img
      ```
-   - **Or via Internal Storage / SD Card:** Copy `Google_PixelOS_Android18_daisy.zip` to your device and install it from Recovery.
-   - The built-in `update-binary` automatically streams `splash.img`, `vendor.img`, `system.img`, and `boot.img` to your inactive A/B slot, performs **post-write eMMC SHA-256 readback verification**, and switches the active slot.
+
+2. **Format Data (Mandatory when coming from another ROM):**
+   - **PixelOS Recovery:** `Factory reset` -> `Format data/factory reset` -> confirm.
+   - **OrangeFox / TWRP:** `Wipe` -> `Format Data` -> type `yes` -> confirm.
+   - *(Why this is required: PixelOS `daisy` uses unencrypted `/data`; encrypted userdata from MIUI/LineageOS/other ROMs will bootloop unless formatted.)*
+
+3. **Flash `Google_PixelOS_Android18_daisy.zip`:**
+   - **Option A — ADB Sideload:**
+     - In PixelOS Recovery: `Apply update` -> `Apply from ADB`.
+     - In OrangeFox / TWRP: `ADB Sideload` -> swipe to start.
+     - On your PC:
+       ```bash
+       adb sideload Google_PixelOS_Android18_daisy.zip
+       ```
+   - **Option B — SD Card / Internal Storage:**
+     - Copy `Google_PixelOS_Android18_daisy.zip` to your SD card (or internal storage after Format Data), select it in Recovery, and flash.
+   - The installer verifies device, partition sizes, writes `splash`, `vendor`, `system`, and `boot` directly to your **current active slot** (preserving your slot's known-good modem/firmware), and verifies every partition with **SHA-256 eMMC readback**.
 
 4. **Reboot to System:**
-   - **Normal A/B Behavior:** Right after `adb sideload` finishes, your phone may automatically reboot **back into Recovery** once (this is normal on A/B devices like `daisy` because the installer switches the active slot). Simply select **Reboot System Now** from Recovery to boot into Android 18. First boot takes ~60–90 seconds.
+   - Select **Reboot system now**. First boot takes ~60–90 seconds.
 
 ---
 
-## Method 2: Fastboot Installation (PC — Linux / macOS / Windows)
+## Method 2: Fastboot Installation (PC Fallback — Linux / macOS / Windows)
+
+Use this if you prefer PC flashing or do not want to use Recovery:
 
 1. **Extract** `Google_PixelOS_Android18_daisy.zip` to a folder on your PC.
 2. **Reboot `daisy` to Fastboot mode** (hold **Volume Down + Power**).
@@ -54,44 +71,31 @@ Download from the [Latest GitHub Release](https://github.com/HyperCoreLAB/pixelo
      ```
    - **Windows:**
      Double-click `flash_fastboot.bat`
-   - **Or run commands manually:**
-     ```bash
-     fastboot set_active a
-     fastboot flash splash images/splash.img
-     fastboot flash boot_a images/boot.img
-     fastboot flash vendor_a images/vendor.img
-     fastboot flash system_a images/system.img
-     # For clean install from another ROM:
-     fastboot -w
-     fastboot reboot
-     ```
+4. **Clean Install Format (Mandatory when coming from another ROM):**
+   - If `fastboot -w` was not run, boot into Recovery (`Volume Up + Power`), choose **Format Data**, and reboot to system.
 
 ---
 
-## ✅ Post-Install Tips
+## Safe Revert / Returning to TWRP & Another ROM (No Bootloops)
 
-- **Install Chrome & Files by Google:** After first boot and signing in to Google Play Store, install **Google Chrome** and **Files by Google** directly from the Play Store for the best browsing and file management experience.
-- **Default SMS App:** Google Messages (`PrebuiltBugle`) is pre-installed out of the box; set it as default if prompted on first launch.
-- **Wallpaper & Style:** Long-press the home screen → **Wallpaper & style** to customize Pixel wallpapers, lock screen clock, and Material You colors.
-- **Verify Integrity:** Before flashing, you can verify your download against `Google_PixelOS_Android18_daisy.zip.sha256`:
-  ```bash
-  sha256sum -c Google_PixelOS_Android18_daisy.zip.sha256
-  ```
+If you ever want to switch back to another ROM cleanly:
+1. Reboot to **Fastboot** (`Volume Down + Power`).
+2. **Temporarily boot** your custom recovery (do NOT `fastboot flash boot twrp.img` on top of another ROM's system):
+   ```bash
+   fastboot boot twrp_or_orangefox.img
+   ```
+3. In Recovery: **Wipe -> Format Data -> type `yes`** (removes incompatible `/data` metadata).
+4. Flash your previous ROM ZIP (which installs its own matching `boot` + `system` + `vendor`), then reboot.
 
 ---
 
-## 🔓 Optional: How to Root (Magisk — Tested & Verified)
+## Optional: Root (Magisk — Tested & Verified)
 
-Magisk v31.1 is tested and verified on `Google_PixelOS_Android18_daisy.zip` (`images/boot.img`).
-
-1. **Install Magisk:** Download `Magisk-v31.1.apk` from `root/Magisk-v31.1.apk` (or the [GitHub Release](https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest)) and install it on `daisy`.
-2. **Patch `boot.img`:**
-   - Extract `images/boot.img` from `Google_PixelOS_Android18_daisy.zip` and copy it to your phone.
-   - Open **Magisk** → **Install** → **Select and Patch a File** → select `boot.img`.
-3. **Flash the patched boot image in Fastboot:**
+1. Install `root/Magisk-v31.1.apk` on `daisy`.
+2. Reassemble `boot.img` (`cat images/boot.img.* > boot.img`), copy to phone, and patch it in Magisk (`Install -> Select and Patch a File`).
+3. Flash the patched boot image to your active slot:
    ```bash
    fastboot flash boot_a magisk_patched-*.img
    fastboot reboot
    ```
-   *(If your active slot is `b`, use `fastboot flash boot_b magisk_patched-*.img`.)*
-4. **To Unroot:** Flash the stock `images/boot.img` back to `boot_a` (or `boot_b`) and uninstall the Magisk app.
+   *(Use `boot_b` if your active slot is `b`.)*
