@@ -81,9 +81,13 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 | **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
 | **Google Messages, Wallpaper & Visual Polish** | Bundled unmodified Google-signed `PrebuiltBugle.apk`, removed conflicting AOSP `ThemePicker.apk`, added `PIXEL_2026_EXPERIENCE` + `ro.opa.eligible_device=true` for Gemini, and crafted pure white (`#FFFFFF`) Google "G" `splash.img` and 1080×2280 boot animation. |
 
-### Release Notes (`v18.0-20261224-r2`) & Known Notes
+### Release Notes (`v18.0-20261224-r3`) & Known Notes
 
-- **New in `v18.0-20261224-r2`:**
+- **New in `v18.0-20261224-r3`:**
+  - **Permanent Official Gboard Rambler + Material 3 Expressive:** Added symlink-hardened `/system/bin/pixelos_daisy_gboard.sh` (`u:r:installd:s0`, `0` AVC denials, triggered on `sys.user.0.ce_available=true` and `sys.boot_completed=1`) to persist Gboard's native `flag_override.xml` (Rambler cloud dictation + Material 3 Expressive rounded keys) directly on unmodified Google-signed Gboard — no `framework.jar` spoof, no modded keyboard APK, works rooted or unrooted.
+    - *Clean-flash note:* Update **Gboard** from the Google Play Store (built-in `8.6.10` → `18.x`) and select **Gboard Settings → Voice typing → Dictation type → Rambler** once if needed. Rambler supports Google's official languages (English, Arabic, Hindi & supported Indian languages, etc.; Bengali may require Standard dictation).
+  - **Updated Pixel Apps Add-on (`PixelOS_daisy_PixelApps_Addon.zip`, `652 MB`):** `install_pixel_apps_adb.sh` now also grants `READ_CALENDAR` + location/notification permissions for `com.google.android.as` and `com.google.android.googlequicksearchbox` alongside `com.google.android.apps.weather`, and enables `AiAiNotificationListenerService` for At a Glance.
+- **Included from `v18.0-20261224-r2`:**
   - **Native App Drawer Monet Themed Icons:** Minimal 1-byte bytecode fix in `NexusLauncherRelease.apk` (`BubbleTextView.getIconCreationFlagsForInfo`, `0x233838: 1200 -> 1210`) enabling Monet themed icons directly inside Pixel Launcher's App Drawer (controlled cleanly by **Wallpaper & style → Themed icons**; apps without a `<monochrome>` layer stay full-color, with zero third-party launchers or Xposed required).
   - **Optional `/data` Pixel Apps Add-on (`PixelOS_daisy_PixelApps_Addon.zip`, `652 MB`):** Strictly `/data` APKs (zero `/system` space used, preserving `5.41 MiB` free on `/system`, zero third-party launchers/stores): **Pixel Weather** (`kodiak` Beta 2), **Pixel Recorder** (`kodiak` Beta 2), **Pixel Tips** (`kodiak` Beta 2), **BSG GCam `MGC_8.9.097_A11_V25_snap`** (Adreno 506 compatible), and **Shots Studio `v1.9.103`** (cloud Gemini API screenshot organizer).
     - *Post-boot install (Linux/macOS via ADB):* Unzip `PixelOS_daisy_PixelApps_Addon.zip` and run `./install_pixel_apps_adb.sh`.
