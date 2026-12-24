@@ -170,6 +170,51 @@ if [ -z "$PIXELOS_TEST_BYNAME" ] && [ -d /metadata/aconfig ]; then
           /metadata/aconfig/boot/system* 2>/dev/null || true
 fi
 
+# Stage bundled MGC 8.9 Camera APK into /data/local/tmp/preinstall for SHA-256-verified first-boot install
+if [ -z "$PIXELOS_TEST_BYNAME" ] && [ -n "${PREINSTALL_APK:-}" ] && grep -q "preinstall/$PREINSTALL_APK" "$WORK/listing"; then
+    ui_print "- Staging bundled camera ($PREINSTALL_APK)..."
+    DATA_MNT_BY_US=0
+    if ! grep -q ' /data ' /proc/mounts 2>/dev/null; then
+        mkdir -p /data 2>/dev/null || true
+        if mount /data 2>/dev/null || mount -t ext4 "$BYNAME/userdata" /data 2>/dev/null || mount -t f2fs "$BYNAME/userdata" /data 2>/dev/null; then
+            DATA_MNT_BY_US=1
+        fi
+    fi
+    if grep -q ' /data ' /proc/mounts 2>/dev/null && [ ! -L /data/local ] && [ ! -L /data/local/tmp ]; then
+        PRE_DIR="/data/local/tmp/preinstall"
+        mkdir -p "$PRE_DIR" 2>/dev/null || true
+        chmod 0751 /data/local 2>/dev/null || true
+        chmod 0771 /data/local/tmp 2>/dev/null || true
+        chmod 0775 "$PRE_DIR" 2>/dev/null || true
+        chown 2000:2000 /data/local/tmp 2>/dev/null || true
+        chown 0:2000 "$PRE_DIR" 2>/dev/null || true
+        if unzip -p "$ZIPFILE" "preinstall/$PREINSTALL_APK" > "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null; then
+            sync
+            act_apk_sha=$(sha256sum "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null | cut -d' ' -f1)
+            if [ "$act_apk_sha" = "$PREINSTALL_SHA" ]; then
+                chmod 0644 "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null || true
+                chown 0:2000 "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null || true
+                if command -v chcon >/dev/null 2>&1; then
+                    chcon u:object_r:shell_data_file:s0 /data/local/tmp "$PRE_DIR" "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null || true
+                fi
+                ui_print "  Camera staged & SHA-256 verified (installs on first boot)"
+            else
+                rm -f "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null || true
+                ui_print "  WARN: Camera SHA-256 mismatch; install via Pixel Apps Add-on"
+            fi
+        else
+            rm -f "$PRE_DIR/$PREINSTALL_APK" 2>/dev/null || true
+            ui_print "  WARN: Could not write /data; install via Pixel Apps Add-on"
+        fi
+    else
+        ui_print "  Note: /data not mountable; format data BEFORE flashing or use Pixel Apps Add-on"
+    fi
+    if [ "$DATA_MNT_BY_US" -eq 1 ]; then
+        sync
+        umount /data 2>/dev/null || true
+    fi
+fi
+
 # Keep the current slot active and reset its retry counter where a HAL tool exists.
 if command -v bootctl >/dev/null 2>&1 && [ -z "$PIXELOS_TEST_BYNAME" ]; then
     case "$SLOT" in _a) bootctl set-active-boot-slot 0 ;; _b) bootctl set-active-boot-slot 1 ;; esac 2>/dev/null
@@ -178,9 +223,8 @@ fi
 ui_print " "
 ui_print "=============================================="
 ui_print " Installed to slot $SLOT and verified."
-ui_print " Coming from ANOTHER ROM? Format Data now:"
-ui_print "  PixelOS recovery: Factory reset > Format data"
-ui_print "  TWRP/OrangeFox: Wipe > Format Data > type yes"
-ui_print " Then: Reboot system now."
+ui_print " Clean flash? Format Data BEFORE flashing this zip"
+ui_print " (formatting after wipes the bundled MGC 8.9 camera)."
+ui_print " Reboot system now and wait ~2 min after unlock."
 ui_print "=============================================="
 exit 0

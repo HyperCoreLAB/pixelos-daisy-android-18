@@ -12,13 +12,15 @@ OUT_DIR="$ROOT/out"
 REL_DIR="$ROOT/release"
 INST_DIR="$ROOT/installer"
 WORK="$OUT_DIR/_repack_tmp"
-BUILD_ID="${BUILD_ID:-20261223}"
+BUILD_ID="${BUILD_ID:-20261224-r4}"
+PREINSTALL_APK_NAME="MGC_8.9.097_A11_V25_snap.apk"
+PREINSTALL_APK_SRC="${PREINSTALL_APK_SRC:-/tmp/MGC_8.9_r4.apk}"
 KEY_PEM="${KEY_PEM:-/home/riajul/.gemini/antigravity/brain/50a92217-238c-4c6a-a733-5da78db5f417/scratch/keys/ota.key}"
 CERT_PEM="${CERT_PEM:-/home/riajul/.gemini/antigravity/brain/50a92217-238c-4c6a-a733-5da78db5f417/scratch/keys/ota.x509.pem}"
 CHUNK_BYTES=$((512 * 1048576))
 
 rm -rf "$WORK"
-mkdir -p "$WORK/META-INF/com/google/android" "$WORK/images"
+mkdir -p "$WORK/META-INF/com/google/android" "$WORK/images" "$WORK/preinstall"
 
 echo "==> [1/5] Preparing partition images & computing SHA-256..."
 declare -A SRC_MAP=(
@@ -42,17 +44,31 @@ for name in splash vendor system boot; do
     echo "    - $name: $((sz / 1048576)) MiB, $chunks chunk(s), sha256=${sha:0:12}..."
 done
 
-echo "==> [2/5] Building META-INF installer payload..."
+echo "==> [2/5] Staging bundled MGC 8.9 camera & building META-INF payload..."
+if [ ! -f "$PREINSTALL_APK_SRC" ] && [ -f "$REL_DIR/PixelOS_daisy_PixelApps_Addon.zip" ]; then
+    unzip -p "$REL_DIR/PixelOS_daisy_PixelApps_Addon.zip" "$PREINSTALL_APK_NAME" > "$WORK/preinstall/$PREINSTALL_APK_NAME"
+else
+    cp "$PREINSTALL_APK_SRC" "$WORK/preinstall/$PREINSTALL_APK_NAME"
+fi
+PREINSTALL_SHA=$(sha256sum "$WORK/preinstall/$PREINSTALL_APK_NAME" | awk '{print $1}')
+echo "$PREINSTALL_SHA  preinstall/$PREINSTALL_APK_NAME" >> "$WORK/SHA256SUMS.txt"
+echo "    - preinstall/$PREINSTALL_APK_NAME: $(($(stat -c%s "$WORK/preinstall/$PREINSTALL_APK_NAME") / 1048576)) MiB, sha256=${PREINSTALL_SHA:0:12}..."
+
 cp "$INST_DIR/update-binary" "$WORK/META-INF/com/google/android/update-binary"
 cp "$INST_DIR/busybox" "$WORK/META-INF/com/google/android/busybox"
 chmod 0755 "$WORK/META-INF/com/google/android/update-binary" "$WORK/META-INF/com/google/android/busybox"
 echo "# Dummy updater-script (installer runs via static update-binary)" > "$WORK/META-INF/com/google/android/updater-script"
 
-python3 - "$INST_DIR/installer.sh" "$WORK/META-INF/com/google/android/installer.sh" "$BUILD_ID" "$MANIFEST_ENTRIES" <<'PY'
+python3 - "$INST_DIR/installer.sh" "$WORK/META-INF/com/google/android/installer.sh" "$BUILD_ID" "$MANIFEST_ENTRIES" "$PREINSTALL_APK_NAME" "$PREINSTALL_SHA" <<'PY'
 import sys
-src, dst, build_id, entries = sys.argv[1:5]
+src, dst, build_id, entries, pre_apk, pre_sha = sys.argv[1:7]
 text = open(src).read()
-manifest = f'BUILD_ID="{build_id}"\nIMAGES="{entries.strip()}"'
+manifest = (
+    f'BUILD_ID="{build_id}"\n'
+    f'IMAGES="{entries.strip()}"\n'
+    f'PREINSTALL_APK="{pre_apk}"\n'
+    f'PREINSTALL_SHA="{pre_sha}"'
+)
 assert "# @@MANIFEST@@" in text
 text = text.replace("# @@MANIFEST@@  (replaced by scripts/package_rom.sh: IMAGES list + SHA-256 + sizes)", manifest)
 open(dst, "w", newline="\n").write(text)
@@ -101,14 +117,18 @@ fastboot reboot
 pause
 EOF
 
-echo "==> [4/5] Creating ZIP archive (busybox & installer.sh STORED, images DEFLATED)..."
+echo "==> [4/5] Creating ZIP archive (busybox, installer.sh & preinstall APK STORED, images DEFLATED)..."
 ZIP_UNSIGNED="$WORK/unsigned.zip"
 ZIP_FINAL="$REL_DIR/Google_PixelOS_Android18_daisy.zip"
 (
     cd "$WORK"
-    # Store busybox & installer.sh uncompressed (method 0) so static update-binary extracts them directly
-    zip -0 -q "$ZIP_UNSIGNED" META-INF/com/google/android/busybox META-INF/com/google/android/installer.sh
-    # Deflate everything else at fast/high compression (-6 balances speed & size)
+    # Store busybox & installer.sh uncompressed (method 0) so static update-binary extracts them directly,
+    # and store the already-compressed MGC 8.9 APK with -0 for fast packaging & recovery extraction.
+    zip -0 -q "$ZIP_UNSIGNED" \
+        META-INF/com/google/android/busybox \
+        META-INF/com/google/android/installer.sh \
+        "preinstall/$PREINSTALL_APK_NAME"
+    # Deflate everything else at balanced compression (-6)
     zip -6 -q "$ZIP_UNSIGNED" \
         META-INF/com/google/android/update-binary \
         META-INF/com/google/android/updater-script \
