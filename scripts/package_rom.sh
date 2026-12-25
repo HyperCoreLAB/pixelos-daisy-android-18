@@ -44,15 +44,9 @@ for name in splash vendor system boot; do
     echo "    - $name: $((sz / 1048576)) MiB, $chunks chunk(s), sha256=${sha:0:12}..."
 done
 
-echo "==> [2/5] Staging bundled MGC 8.9 camera & building META-INF payload..."
-if [ ! -f "$PREINSTALL_APK_SRC" ] && [ -f "$REL_DIR/PixelOS_daisy_PixelApps_Addon.zip" ]; then
-    unzip -p "$REL_DIR/PixelOS_daisy_PixelApps_Addon.zip" "$PREINSTALL_APK_NAME" > "$WORK/preinstall/$PREINSTALL_APK_NAME"
-else
-    cp "$PREINSTALL_APK_SRC" "$WORK/preinstall/$PREINSTALL_APK_NAME"
-fi
-PREINSTALL_SHA=$(sha256sum "$WORK/preinstall/$PREINSTALL_APK_NAME" | awk '{print $1}')
-echo "$PREINSTALL_SHA  preinstall/$PREINSTALL_APK_NAME" >> "$WORK/SHA256SUMS.txt"
-echo "    - preinstall/$PREINSTALL_APK_NAME: $(($(stat -c%s "$WORK/preinstall/$PREINSTALL_APK_NAME") / 1048576)) MiB, sha256=${PREINSTALL_SHA:0:12}..."
+echo "==> [2/5] Building META-INF payload (minimal 24 MiB Pixel Camera Go baked into /system)..."
+PREINSTALL_APK_NAME=""
+PREINSTALL_SHA=""
 
 cp "$INST_DIR/update-binary" "$WORK/META-INF/com/google/android/update-binary"
 cp "$INST_DIR/busybox" "$WORK/META-INF/com/google/android/busybox"
@@ -122,12 +116,10 @@ ZIP_UNSIGNED="$WORK/unsigned.zip"
 ZIP_FINAL="$REL_DIR/Google_PixelOS_Android18_daisy.zip"
 (
     cd "$WORK"
-    # Store busybox & installer.sh uncompressed (method 0) so static update-binary extracts them directly,
-    # and store the already-compressed MGC 8.9 APK with -0 for fast packaging & recovery extraction.
+    # Store busybox & installer.sh uncompressed (method 0) so static update-binary extracts them directly
     zip -0 -q "$ZIP_UNSIGNED" \
         META-INF/com/google/android/busybox \
-        META-INF/com/google/android/installer.sh \
-        "preinstall/$PREINSTALL_APK_NAME"
+        META-INF/com/google/android/installer.sh
     # Deflate everything else at balanced compression (-6)
     zip -6 -q "$ZIP_UNSIGNED" \
         META-INF/com/google/android/update-binary \
