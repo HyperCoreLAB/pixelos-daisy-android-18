@@ -81,24 +81,23 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 | **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
 | **Google Messages, Wallpaper & Visual Polish** | Bundled unmodified Google-signed `PrebuiltBugle.apk`, removed conflicting AOSP `ThemePicker.apk`, added `PIXEL_2026_EXPERIENCE` + `ro.opa.eligible_device=true` for Gemini, and crafted pure white (`#FFFFFF`) Google "G" `splash.img` and 1080×2280 boot animation. |
 
-### Release Summary (`v18.0-20261225-r10`)
+### Release Summary (`v18.0-20261226-r26`)
 
-- **Instant Power-Button Gemini Launch & Universal First-Boot Speed (All Devices):**
-  - Configured instant **250 ms Power-Button Hold -> Gemini Assistant** (`power_button_long_press=5`, `power_button_long_press_duration_ms=250`) with resident Doze exemption for `Google` (`Velvet`) and `Gemini`, cutting Gemini cold launch from ~20 s down to **~3.2 s** (and **<1 s** warm).
-  - Restored `pm.dexopt.first-boot=speed-profile` and added an automatic post-boot AOT native compiler (`speed` for `SystemUI`, `Pixel Launcher`, `Gemini`, `Google`, `PixelBoard`, `Phone`, `Messages`, `Contacts`, `Camera`, `WebView`, `Settings`, `System update` + `speed-profile` across all installed apps) so **every device** gets full native ARM64 speed automatically without needing ADB or a PC.
-- **PixelOS-Exclusive Pixel Launcher Enhancements:**
-  - Unlocked native **Double-tap to turn off screen** (`config_supportDoubleTapSleep=true` + DEX-v041-verified `DoubleTapToSleepPreference` toggle in **Home settings**, enabled by default), **Two-line app labels**, **Force monochrome themed icons** (including App Drawer), **Expressive folder expansion**, **App Lock shortcut**, and zero-blur fast workspace transitions (`reapply_blur_on_window_visibility_change=false`, `remove_hw_layer_on_swipe=true`).
-  - Completely removed duplicate AOSP `Launcher3QuickStep` so Android 18 Pixel Launcher runs cleanly as the sole system launcher.
-- **Longer Battery Life + Full 2.0 GHz / 725 MHz Peak Burst:**
-  - Tuned Adreno 506 GPU to idle down to **133–216 MHz** (`min_pwrlevel=7`, `default_pwrlevel=6`, `idle_timer=58`, rail/clock gating enabled) instead of staying at 510 MHz, while bursting to **725 MHz** (`max_pwrlevel=0`) on touch and scroll.
-  - Tuned Snapdragon 625 `schedutil` for **0.5 ms** instant ramp to `2.016 GHz` and **10 ms** cooldown to `652 MHz`, paired with 60 s Light Doze, Adaptive Battery, App Standby, and Wi-Fi power save.
-  - Enabled SurfaceFlinger client composition caching, layer caching, and zero-copy virtual displays (`disable_client_composition_cache=0`, `enable_layer_caching=1`, `force_hwc_copy_for_virtual_displays=false`) plus right-sized HWUI caches for smooth floating Bubble multitasking and zero flicker.
-- **Official December 2026 Google Apps, Built-In Rambler Keyboard, 24 MB Camera & Native System Update:**
-  - Genuine Google-signed December 2026 builds of **Phone by Google (`251.0`)**, **Google Messages (`20261218`)**, and **Google Contacts (`4.94.17`)** with official gradient icons.
-  - Built-in **PixelBoard 1.4.2** (Gboard `18.8.3`) in `/vendor/app/PixelBoard/` with native Rambler voice dictation and Material 3 Expressive styling, plus lightweight **24 MB Pixel Camera Go** in `/system/product/priv-app/PixelCamera/` (full signed ROM ZIP is **1.5 GB**).
-  - Native Material 3 **System update** under **Settings -> System -> System update** supporting both Wi-Fi and mobile data, automatic 6-hour update notifications, and SHA-256 verification.
+- **Official Google-Signed Gboard `18.8.4` + Permanent Clear-Storage-Proof Rambler:**
+  - Replaced legacy Gboard with unmodified Google-signed **Gboard `18.8.4.1022711984-release-arm64-v8a`** split cluster in `/system/product/app/LatinImeGoogle/`.
+  - Added two SELinux-clean resident init services (`pixelos_daisy_gboard` + event-driven `pixelos_daisy_gboard_reloader`) that automatically restore all 36 Rambler + Material 3 Expressive flags, DE voice preferences, and `RECORD_AUDIO` permission even after **App Info -> Clear storage**.
+- **True Lowest Brightness (`1/255`) & Zero-Dead-Zone Smooth Brightness Slider:**
+  - Patched `/vendor/bin/hw/android.hardware.light-service.xiaomi_msm8953` to lower its hardcoded minimum backlight clamp from `12/255` down to **`1/255`**, unlocking the panel's 11 dimmest hardware steps and removing the lower ~35% slider dead zone while preserving auto-brightness and clean screen-off (`0`).
+- **Instant Power-Button Gemini, Zero Display Flicker & Silky Recents / App Switching:**
+  - Patched `/vendor/etc/init/hw/init.qcom.rc` (`vendor.post_boot.parsed=1`) so Adreno 506 GPU (`320 MHz` floor / `400 MHz` default / `725 MHz` peak, `idle_timer=250`), Snapdragon 625 `schedutil` (`2.016 GHz` hispeed, `0.5 ms` ramp), `input_boost_ms=300` (`1.80 GHz` across all 8 cores), LPDDR3 `gpubw`/`cpubw` floor (`2124`), and eMMC `read_ahead_kb=256` / `nr_requests=256` persist after boot.
+  - Pre-warmed Gemini (`Velvet:interactor` + `Velvet:search`) on boot: power-button hold (`FloatyActivity`) initializes in **~171 ms** with **0 Davey! stalls** (warm launch **69 ms**).
+  - Optimized Recents card GPU bandwidth by **58%** (`config_highResTaskSnapshotScale=0.65`, `config_lowResTaskSnapshotScale=0.30` in `PixelRecentsOverlay.apk`) alongside working **Recents -> Select** (`AiAiContentSuggestionsService`), expanded HWUI Skia caches (`texture=72`, `layer=48`, `path=32`), and flicker-free SurfaceFlinger pipelining (**4 HWC / 10 GPU missed frames**, down from 617 / 182).
+- **Updated 2026 Gradient Google Boot Splash & Pixel Launcher UI Polish:**
+  - Refined pure-white Qualcomm bootloader `splash.img` and boot animation with the 1:1 `220x220` 2026 Gradient "G" logo and compact `180x6` px progress pill bar.
+  - Restored clean Pixel Launcher (preserving App Drawer Monet themed icons and removing non-functional Double-tap-to-sleep settings hook).
+  - Native Material 3 **System update** under **Settings -> System -> System update** delivers updates over both Wi-Fi and mobile data with SHA-256 verification.
 
-### How to Flash (`v18.0-20261225-r10`)
+### How to Flash (`v18.0-20261226-r26`)
 
 - **Recovery / ADB Sideload:**
   1. Boot into `PixelOSRecovery_daisy.img` (or OrangeFox / TWRP). For a clean install from another ROM, select **Format Data** first.
@@ -106,7 +105,7 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
   3. **Important A/B Recovery Note:** After `adb sideload` reaches 100%, the device automatically reboots back into recovery so the updated slot settles cleanly — this is normal. Simply tap **Reboot system now** to boot into Android 18.
   4. Sign in to Google Play Store and install or update **Google Chrome**, **Files by Google**, and **Android System Intelligence** as needed.
 - **Fastboot:** Extract `Google_PixelOS_Android18_daisy.zip` and run `flash_fastboot.sh` (Linux/macOS) or `flash_fastboot.bat` (Windows).
-- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `dd328d195b0c3eac6fe093d008313a566842c8faf7cabd2dad8835d2b0ba928e`
+- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `dcc84cc96461f75c8ae555d612c5a75e5bf830993d3827f3ce5d40d45847784e`
 - **Optional Root:** The ROM is never rooted by default. `Magisk-v31.1.apk` is provided in the release assets as an optional manual install.
 
 <p align="center">
