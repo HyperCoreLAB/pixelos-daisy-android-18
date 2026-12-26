@@ -101,16 +101,27 @@ dbg_write_text(
 )
 print("[OK] Cleaned SELinux-denied VM writes from vendor/etc/init/hw/init.qcom.rc")
 
-# 3. Patch build.prop (WifiDataStall log silence + disable unsupported Linux 4.9 fs-verity)
+# 3. Remove unused backup file from vendor
+subprocess.run(
+    ["debugfs", "-w", "-R", "rm etc/perf/perfboostsconfig.xml.bak", VND_IMG],
+    capture_output=True, text=True
+)
+print("[OK] Removed dead backup vendor/etc/perf/perfboostsconfig.xml.bak (if present)")
+
+# 4. Patch build.prop (WifiDataStall log silence + USAP pool RAM trim + disable unsupported Linux 4.9 fs-verity)
 SYS_PROPS = {
     "ro.apk_verity.mode": "0",
     "log.tag.WifiDataStall": "S",
     "persist.log.tag.WifiDataStall": "S",
+    "dalvik.vm.usap_pool_enabled": "true",
+    "persist.device_config.runtime_native.usap_pool_enabled": "true",
+    "dalvik.vm.usap_pool_size_max": "2",
+    "dalvik.vm.usap_pool_size_min": "1",
 }
 patch_props(SYS_IMG, "system/build.prop", SYS_PROPS, "u:object_r:system_file:s0")
 patch_props(VND_IMG, "build.prop", {"ro.apk_verity.mode": "0"}, "u:object_r:vendor_file:s0")
 
-# 4. Validate both images with e2fsck -fn
+# 5. Validate both images with e2fsck -fn
 for label, img in [("system", SYS_IMG), ("vendor", VND_IMG)]:
     p = subprocess.run(["e2fsck", "-fn", img], capture_output=True, text=True)
     if p.returncode != 0:
