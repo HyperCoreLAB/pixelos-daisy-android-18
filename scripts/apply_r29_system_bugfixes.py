@@ -127,7 +127,23 @@ patch_props(
 )
 patch_props(VND_IMG, "build.prop", {"ro.apk_verity.mode": "0"}, "u:object_r:vendor_file:s0")
 
-# 5. Validate both images with e2fsck -fn
+# 5. Build and install upgraded PixelSystemUpdater.apk (v1829: GitHub fallback, redirect Range resume, post-install success UI/notification, full /cache sweep)
+UPD_APK = os.path.join(ROOT, "out/_build_updater/PixelSystemUpdater.apk")
+subprocess.run(["python3", os.path.join(ROOT, "scripts/build_native_updater.py")], check=True)
+assert os.path.exists(UPD_APK), f"Missing {UPD_APK}"
+upd_cmds = f"""rm system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk
+write "{UPD_APK}" system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk
+sif system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk mode 0100644
+sif system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk uid 0
+sif system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk gid 0
+ea_set system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk security.selinux u:object_r:system_file:s0\\000
+"""
+p_upd = subprocess.run(["debugfs", "-w", SYS_IMG], input=upd_cmds, text=True, capture_output=True)
+if p_upd.returncode != 0:
+    raise RuntimeError(f"debugfs failed for PixelSystemUpdater.apk: {p_upd.stderr}")
+print(f"[OK] Installed PixelSystemUpdater.apk v1829 ({os.path.getsize(UPD_APK)} bytes)")
+
+# 6. Validate both images with e2fsck -fn
 for label, img in [("system", SYS_IMG), ("vendor", VND_IMG)]:
     p = subprocess.run(["e2fsck", "-fn", img], capture_output=True, text=True)
     if p.returncode != 0:

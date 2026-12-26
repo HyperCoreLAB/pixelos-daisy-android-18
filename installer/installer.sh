@@ -222,9 +222,8 @@ fi
 
 ui_print " "
 ui_print "=============================================="
-ui_print " Installed to slot $SLOT and verified."
-ui_print " Clean flash? Format Data BEFORE flashing this zip"
-ui_print " (formatting after wipes the bundled MGC 8.9 camera)."
-ui_print " Reboot system now and wait ~2 min after unlock."
+ui_print " UPDATE INSTALLED SUCCESSFULLY!"
+ui_print " Installed to slot $SLOT and SHA-256 verified."
+ui_print " Reboot system now to finish setup."
 ui_print "=============================================="
 exit 0

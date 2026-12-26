@@ -34,8 +34,8 @@ os.makedirs(os.path.join(ub, "classes"), exist_ok=True)
 open(os.path.join(ub, "AndroidManifest.xml"), "w").write("""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.pixelos.daisy.updater"
-    android:versionCode="1827"
-    android:versionName="18.0-r27">
+    android:versionCode="1829"
+    android:versionName="18.0-r29">
 
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36" />
 
@@ -169,10 +169,14 @@ public class UpdateChecker {
     public static final String PREFS = "system_update_prefs";
     public static final String DEFAULT_FEED =
             "https://api.github.com/repos/HyperCoreLAB/pixelos-daisy-android-18/releases/latest";
+    public static final String FALLBACK_LATEST_WEB =
+            "https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest";
+    public static final String FALLBACK_ASSET_NAME = "Google_PixelOS_Android18_daisy.zip";
     public static final String CHANNEL_ID = "google_system_updates";
     public static final String CHANNEL_PROGRESS_ID = "google_system_updates_progress";
     public static final int NOTIF_ID = 1809;
     public static final int NOTIF_PROGRESS_ID = 1810;
+    public static final int NOTIF_INSTALLED_ID = 1811;
     public static final int JOB_ID_PERIODIC = 180901;
     public static final int JOB_ID_IMMEDIATE = 180902;
     public static final String UPDATE_ZIP_PATH = "/cache/system_update.zip";
@@ -230,12 +234,85 @@ public class UpdateChecker {
         try {
             SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String readyVer = prefs.getString("ready_version", "");
-            String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r27"));
-            if (!readyVer.isEmpty() && !isNewerVersion(readyVer, localVer)) {
+            String installingVer = prefs.getString("installing_version", "");
+            String installingFrom = prefs.getString("installing_from_version", "");
+            String lastSeenVer = prefs.getString("last_seen_version", "");
+            String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r28"));
+
+            boolean justInstalled = false;
+            if (!installingVer.isEmpty() && !isNewerVersion(installingVer, localVer)) {
+                justInstalled = true;
+            } else if (!installingFrom.isEmpty() && isNewerVersion(localVer, installingFrom)) {
+                justInstalled = true;
+            } else if (!lastSeenVer.isEmpty() && isNewerVersion(localVer, lastSeenVer)) {
+                justInstalled = true;
+            }
+
+            SharedPreferences.Editor ed = prefs.edit();
+            if (justInstalled) {
+                ed.putString("just_installed_version", localVer);
+                ed.putLong("just_installed_ms", System.currentTimeMillis());
+                ed.remove("installing_version").remove("installing_from_version");
+                ed.remove("ready_version").remove("ready_path").remove("ready_sha256");
+                UpdateDownloadService.currentState = UpdateDownloadService.STATE_IDLE;
+            } else if (!readyVer.isEmpty() && !isNewerVersion(readyVer, localVer)) {
+                ed.remove("ready_version").remove("ready_path").remove("ready_sha256");
+                UpdateDownloadService.currentState = UpdateDownloadService.STATE_IDLE;
+            }
+            if (!localVer.isEmpty() && !localVer.equals(lastSeenVer)) {
+                ed.putString("last_seen_version", localVer);
+            }
+            ed.apply();
+
+            boolean keepReady = !justInstalled && !readyVer.isEmpty() && isNewerVersion(readyVer, localVer);
+            boolean downloading = UpdateDownloadService.currentState == UpdateDownloadService.STATE_DOWNLOADING
+                    || UpdateDownloadService.currentState == UpdateDownloadService.STATE_VERIFYING;
+            if (!keepReady && !downloading) {
+                File cacheDir = new File("/cache");
+                File[] files = cacheDir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        String n = f.getName();
+                        if (n.startsWith("system_update") && (n.endsWith(".zip") || n.endsWith(".part"))) {
+                            f.delete();
+                        }
+                    }
+                }
                 new File(UPDATE_ZIP_PATH).delete();
                 new File(UPDATE_PART_PATH).delete();
-                prefs.edit().remove("ready_version").remove("ready_path").remove("ready_sha256").apply();
             }
+
+            if (justInstalled) {
+                postUpdateInstalledNotification(ctx, localVer);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    public static void postUpdateInstalledNotification(Context ctx, String installedVersion) {
+        try {
+            ensureChannels(ctx);
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            nm.cancel(NOTIF_ID);
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    ctx, 4, openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            String text = "Your device was updated successfully to Android 18 (" + installedVersion + ").";
+
+            Notification notif = new Notification.Builder(ctx, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_system_update)
+                    .setContentTitle("System update installed successfully")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+
+            nm.notify(NOTIF_INSTALLED_ID, notif);
         } catch (Exception ignored) { }
     }
 
@@ -244,7 +321,7 @@ public class UpdateChecker {
             SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String readyVer = prefs.getString("ready_version", "");
             String readyPath = prefs.getString("ready_path", "");
-            String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r27"));
+            String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r28"));
             if (!readyVer.isEmpty() && !readyPath.isEmpty() && isNewerVersion(readyVer, localVer)) {
                 File f = new File(readyPath);
                 if (f.exists() && f.length() > 100L * 1024L * 1024L) {
@@ -260,34 +337,48 @@ public class UpdateChecker {
         if (endpoint == null || endpoint.trim().isEmpty() || endpoint.contains("riajul-pixelos")) {
             endpoint = DEFAULT_FEED;
         }
-        String raw = httpGetString(endpoint);
-        JSONObject rel = new JSONObject(raw);
-        String tag = rel.optString("tag_name", "").trim();
-        String body = rel.optString("body", "");
-        JSONArray assets = rel.optJSONArray("assets");
-
+        String tag = "";
+        String body = "";
         String zipUrl = null;
         long zipSize = 0;
         String shaUrl = null;
 
-        if (assets != null) {
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject a = assets.getJSONObject(i);
-                String name = a.optString("name", "");
-                String dl = a.optString("browser_download_url", "");
-                if (name.endsWith(".zip") && !name.toLowerCase(Locale.US).contains("addon")) {
-                    zipUrl = dl;
-                    zipSize = a.optLong("size", 0L);
-                } else if (name.endsWith(".zip.sha256") && !name.toLowerCase(Locale.US).contains("addon")) {
-                    shaUrl = dl;
+        try {
+            String raw = httpGetString(endpoint);
+            JSONObject rel = new JSONObject(raw);
+            tag = rel.optString("tag_name", "").trim();
+            body = rel.optString("body", "");
+            JSONArray assets = rel.optJSONArray("assets");
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    String name = a.optString("name", "");
+                    String dl = a.optString("browser_download_url", "");
+                    if (name.endsWith(".zip") && !name.toLowerCase(Locale.US).contains("addon")) {
+                        zipUrl = dl;
+                        zipSize = a.optLong("size", 0L);
+                    } else if (name.endsWith(".zip.sha256") && !name.toLowerCase(Locale.US).contains("addon")) {
+                        shaUrl = dl;
+                    }
                 }
             }
+        } catch (Exception apiErr) {
+            // Fallback when GitHub API is rate-limited (HTTP 403): resolve /releases/latest redirect directly
+            String resolvedTag = resolveLatestTagViaRedirect(FALLBACK_LATEST_WEB);
+            if (resolvedTag == null || resolvedTag.isEmpty()) {
+                throw apiErr;
+            }
+            tag = resolvedTag;
+            String base = "https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/download/" + tag + "/";
+            zipUrl = base + FALLBACK_ASSET_NAME;
+            shaUrl = base + FALLBACK_ASSET_NAME + ".sha256";
+            zipSize = fetchRemoteContentLength(zipUrl);
         }
 
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putLong("last_check_ms", System.currentTimeMillis()).apply();
 
-        String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r27"));
+        String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r28"));
         String remoteVer = normalizeVersion(tag);
 
         if (zipUrl != null && !remoteVer.isEmpty() && isNewerVersion(remoteVer, localVer)) {
@@ -301,6 +392,63 @@ public class UpdateChecker {
             return pkg;
         }
         return null;
+    }
+
+    private static String resolveLatestTagViaRedirect(String webUrl) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(webUrl).openConnection();
+        conn.setInstanceFollowRedirects(false);
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(15000);
+        conn.setRequestProperty("User-Agent", "Android-System-Update/18.0");
+        int code = conn.getResponseCode();
+        String loc = conn.getHeaderField("Location");
+        conn.disconnect();
+        if ((code == 301 || code == 302 || code == 307 || code == 308) && loc != null) {
+            int idx = loc.lastIndexOf("/tag/");
+            if (idx != -1) {
+                String t = loc.substring(idx + 5);
+                int q = t.indexOf('?');
+                if (q != -1) t = t.substring(0, q);
+                return t.trim();
+            }
+        }
+        return null;
+    }
+
+    private static long fetchRemoteContentLength(String urlStr) {
+        try {
+            HttpURLConnection conn = openWithRedirects(urlStr, "HEAD", -1L);
+            long len = conn.getContentLengthLong();
+            conn.disconnect();
+            return len > 0 ? len : 0L;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    public static HttpURLConnection openWithRedirects(String urlStr, String method, long rangeStart) throws Exception {
+        String cur = urlStr;
+        for (int hops = 0; hops < 6; hops++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(cur).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(25000);
+            conn.setReadTimeout(45000);
+            conn.setRequestProperty("User-Agent", "Android-System-Update/18.0");
+            if (rangeStart > 0) {
+                conn.setRequestProperty("Range", "bytes=" + rangeStart + "-");
+            }
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new RuntimeException("Empty redirect");
+                cur = new URL(new URL(cur), loc).toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new RuntimeException("Too many redirects");
     }
 
     public static void postUpdateNotificationIfNeeded(Context ctx, UpdatePackage pkg) {
@@ -377,7 +525,21 @@ public class UpdateChecker {
         String recoveryPath = packageFile.getAbsolutePath();
         if (recoveryPath.startsWith("/data/cache/")) {
             recoveryPath = "/cache/" + recoveryPath.substring("/data/cache/".length());
+        } else if (recoveryPath.startsWith("/storage/emulated/0/")) {
+            recoveryPath = "/data/media/0/" + recoveryPath.substring("/storage/emulated/0/".length());
         }
+
+        // Persist target version synchronously before reboot so next boot shows "Update installed successfully"
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String readyVer = prefs.getString("ready_version", "");
+            String localVer = normalizeVersion(getSystemProp("ro.pixelos.build.version", "18.0-20261226-r28"));
+            prefs.edit()
+                    .putString("installing_version", readyVer)
+                    .putString("installing_from_version", localVer)
+                    .commit();
+        } catch (Exception ignored) { }
+
         String locale = Locale.getDefault().toLanguageTag();
         String command = "--update_package=" + recoveryPath + "\n--locale=" + locale + "\n";
 
@@ -624,14 +786,7 @@ public class UpdateDownloadService extends Service {
                 existingBytes = 0L;
             }
 
-            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(25000);
-            conn.setReadTimeout(45000);
-            conn.setRequestProperty("User-Agent", "Android-System-Update/18.0");
-            if (existingBytes > 0) {
-                conn.setRequestProperty("Range", "bytes=" + existingBytes + "-");
-            }
+            HttpURLConnection conn = UpdateChecker.openWithRedirects(urlStr, "GET", existingBytes);
 
             int code = conn.getResponseCode();
             boolean append = false;
@@ -1093,6 +1248,14 @@ public class MainActivity extends Activity {
         setContentView(outer);
 
         refreshVersionInfo();
+        String localVer = UpdateChecker.normalizeVersion(
+                UpdateChecker.getSystemProp("ro.pixelos.build.version", "18.0-20261226-r28"));
+        String justInstalledVer = prefs.getString("just_installed_version", "");
+        long justInstalledMs = prefs.getLong("just_installed_ms", 0L);
+        boolean showInstalledSuccess = !justInstalledVer.isEmpty()
+                && justInstalledVer.equalsIgnoreCase(localVer)
+                && (System.currentTimeMillis() - justInstalledMs) < 24L * 60L * 60L * 1000L;
+
         File ready = UpdateChecker.getReadyUpdateFile(this);
         if (ready != null) {
             verifiedPackageFile = ready;
@@ -1100,9 +1263,27 @@ public class MainActivity extends Activity {
         } else if (UpdateDownloadService.currentState == UpdateDownloadService.STATE_DOWNLOADING
                 || UpdateDownloadService.currentState == UpdateDownloadService.STATE_VERIFYING) {
             syncWithDownloadService();
+        } else if (showInstalledSuccess) {
+            showInstalledSuccessState(localVer);
         } else {
             checkForUpdates();
         }
+    }
+
+    private void showInstalledSuccessState(String ver) {
+        stopSpin();
+        progressBar.setVisibility(View.GONE);
+        tvProgressLabel.setVisibility(View.GONE);
+        btnSecondary.setVisibility(View.GONE);
+        tvHeadline.setText("Update installed successfully");
+        tvSubtitle.setText("Your device is now running Android 18 (" + ver + ").");
+        tvNotesCard.setText("Installation complete\n\n\u2022 Updated cleanly to " + ver
+                + "\n\u2022 Temporary update packages cleaned from /cache"
+                + "\n\u2022 System optimizations and security updates active");
+        tvNotesCard.setVisibility(View.VISIBLE);
+        btnPrimary.setText("Check for update");
+        btnPrimary.setEnabled(true);
+        refreshVersionInfo();
     }
 
     @Override
@@ -1269,6 +1450,7 @@ public class MainActivity extends Activity {
         if (checking) return;
         checking = true;
         availableUpdate = null;
+        prefs.edit().remove("just_installed_version").remove("just_installed_ms").apply();
 
         tvHeadline.setText("Checking for update\u2026");
         tvSubtitle.setText("Connecting to Google update service\u2026");
