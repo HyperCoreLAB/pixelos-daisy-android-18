@@ -34,8 +34,8 @@ os.makedirs(os.path.join(ub, "classes"), exist_ok=True)
 open(os.path.join(ub, "AndroidManifest.xml"), "w").write("""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.pixelos.daisy.updater"
-    android:versionCode="1829"
-    android:versionName="18.0-r29">
+    android:versionCode="1830"
+    android:versionName="18.0-r30">
 
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36" />
 
@@ -150,6 +150,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -166,6 +167,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public class UpdateChecker {
+    public static final String TAG = "PixelUpdater";
     public static final String PREFS = "system_update_prefs";
     public static final String DEFAULT_FEED =
             "https://api.github.com/repos/HyperCoreLAB/pixelos-daisy-android-18/releases/latest";
@@ -179,8 +181,8 @@ public class UpdateChecker {
     public static final int NOTIF_INSTALLED_ID = 1811;
     public static final int JOB_ID_PERIODIC = 180901;
     public static final int JOB_ID_IMMEDIATE = 180902;
-    public static final String UPDATE_ZIP_PATH = "/cache/system_update.zip";
-    public static final String UPDATE_PART_PATH = "/cache/system_update.zip.part";
+    public static final String UPDATE_ZIP_PATH = "/data/cache/system_update.zip";
+    public static final String UPDATE_PART_PATH = "/data/cache/system_update.zip.part";
 
     public static class UpdatePackage {
         public String versionTag;
@@ -523,11 +525,12 @@ public class UpdateChecker {
         packageFile.setReadable(true, false);
 
         String recoveryPath = packageFile.getAbsolutePath();
-        if (recoveryPath.startsWith("/data/cache/")) {
-            recoveryPath = "/cache/" + recoveryPath.substring("/data/cache/".length());
+        if (recoveryPath.startsWith("/cache/")) {
+            recoveryPath = "/data/cache/" + recoveryPath.substring("/cache/".length());
         } else if (recoveryPath.startsWith("/storage/emulated/0/")) {
             recoveryPath = "/data/media/0/" + recoveryPath.substring("/storage/emulated/0/".length());
         }
+        Log.i(TAG, "triggerRecoveryInstall: package=" + recoveryPath);
 
         // Persist target version synchronously before reboot so next boot shows "Update installed successfully"
         try {
@@ -543,9 +546,9 @@ public class UpdateChecker {
         String locale = Locale.getDefault().toLanguageTag();
         String command = "--update_package=" + recoveryPath + "\n--locale=" + locale + "\n";
 
-        // 1. Write /cache/recovery/command (works for OrangeFox / TWRP / Lineage / PixelOS Recovery)
+        // 1. Write /data/cache/recovery/command (works for OrangeFox / TWRP / Lineage / PixelOS Recovery)
         try {
-            File recDir = new File("/cache/recovery");
+            File recDir = new File("/data/cache/recovery");
             if (!recDir.exists()) recDir.mkdirs();
             File cmdFile = new File(recDir, "command");
             try (FileOutputStream fos = new FileOutputStream(cmdFile)) {
@@ -553,7 +556,10 @@ public class UpdateChecker {
                 fos.getFD().sync();
             }
             cmdFile.setReadable(true, false);
-        } catch (Exception ignored) { }
+            Log.i(TAG, "Wrote recovery command file: " + cmdFile.getAbsolutePath());
+        } catch (Exception e) {
+            Log.w(TAG, "Could not write /data/cache/recovery/command (normal under priv_app SELinux): " + e.getMessage());
+        }
 
         // 2. Write BCB to misc partition and reboot to recovery via IRecoverySystem (no uncrypt!)
         try {
@@ -564,12 +570,16 @@ public class UpdateChecker {
                 Class<?> stub = Class.forName("android.os.IRecoverySystem$Stub");
                 Object rs = stub.getMethod("asInterface", IBinder.class).invoke(null, binder);
                 Method rebootWithCmd = rs.getClass().getMethod("rebootRecoveryWithCommand", String.class);
+                Log.i(TAG, "Calling IRecoverySystem.rebootRecoveryWithCommand: " + command.replace("\n", " "));
                 rebootWithCmd.invoke(rs, command);
                 return;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            Log.e(TAG, "IRecoverySystem.rebootRecoveryWithCommand failed: " + e.getMessage(), e);
+        }
 
-        // 3. Fallback: PowerManager.reboot("recovery") (command file already written in /cache/recovery/command)
+        // 3. Fallback: PowerManager.reboot("recovery") (command file already written in /data/cache/recovery/command)
+        Log.i(TAG, "Falling back to PowerManager.reboot(recovery)");
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
             pm.reboot("recovery");
@@ -665,6 +675,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Environment;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.util.Log;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -765,7 +776,10 @@ public class UpdateDownloadService extends Service {
                 } catch (Exception ignored) { }
             }
 
-            File outDir = new File("/cache");
+            File outDir = new File("/data/cache");
+            if (!outDir.canWrite()) {
+                outDir = new File("/cache");
+            }
             if (!outDir.canWrite()) {
                 outDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (outDir == null) outDir = getCacheDir();
@@ -778,17 +792,25 @@ public class UpdateDownloadService extends Service {
             if (!version.equals(prevPartVer) && partFile.exists()) {
                 partFile.delete();
             }
-            prefs.edit().putString("part_version", version).apply();
+            prefs.edit()
+                    .putString("part_version", version)
+                    .putString("last_dl_version", version)
+                    .putString("last_dl_url", urlStr)
+                    .putString("last_dl_sha_url", shaUrl != null ? shaUrl : "")
+                    .putLong("last_dl_size", expectedSize)
+                    .apply();
 
             long existingBytes = partFile.exists() ? partFile.length() : 0L;
             if (expectedSize > 0 && existingBytes > expectedSize) {
                 partFile.delete();
                 existingBytes = 0L;
             }
+            Log.i(UpdateChecker.TAG, "Starting download version=" + version + " resumeFrom=" + existingBytes + " outDir=" + outDir);
 
             HttpURLConnection conn = UpdateChecker.openWithRedirects(urlStr, "GET", existingBytes);
 
             int code = conn.getResponseCode();
+            Log.i(UpdateChecker.TAG, "Download HTTP response=" + code + " contentLength=" + conn.getContentLengthLong());
             boolean append = false;
             long total = expectedSize;
             if (code == 206 && existingBytes > 0) {
@@ -875,6 +897,7 @@ public class UpdateDownloadService extends Service {
             UpdateChecker.postReadyToInstallNotification(this, version);
             stopSelf();
         } catch (Exception e) {
+            Log.e(UpdateChecker.TAG, "Download failed: " + e.getMessage(), e);
             currentState = STATE_ERROR;
             currentError = e.getMessage() != null ? e.getMessage() : "Download error";
             broadcastState();
@@ -1356,7 +1379,9 @@ public class MainActivity extends Activity {
             tvProgressLabel.setVisibility(View.GONE);
             btnSecondary.setVisibility(View.GONE);
             tvHeadline.setText("Update couldn't be downloaded");
-            tvSubtitle.setText("Check your Wi-Fi or mobile data connection and try again.");
+            String err = UpdateDownloadService.currentError;
+            tvSubtitle.setText("Check your Wi-Fi or mobile data connection and try again."
+                    + (err != null && !err.isEmpty() ? "\nDetails: " + err : ""));
             btnPrimary.setText("Try again");
             btnPrimary.setEnabled(true);
         }
@@ -1381,6 +1406,20 @@ public class MainActivity extends Activity {
             promptRestartAndInstall();
         } else if (availableUpdate != null) {
             startBackgroundDownload(availableUpdate);
+        } else if (UpdateDownloadService.currentState == UpdateDownloadService.STATE_PAUSED
+                || UpdateDownloadService.currentState == UpdateDownloadService.STATE_ERROR) {
+            String savedUrl = prefs.getString("last_dl_url", "");
+            String savedVer = prefs.getString("last_dl_version", "");
+            if (!savedUrl.isEmpty() && !savedVer.isEmpty()) {
+                UpdateChecker.UpdatePackage resumePkg = new UpdateChecker.UpdatePackage();
+                resumePkg.displayVersion = savedVer;
+                resumePkg.downloadUrl = savedUrl;
+                resumePkg.sha256Url = prefs.getString("last_dl_sha_url", "");
+                resumePkg.sizeBytes = prefs.getLong("last_dl_size", 0L);
+                startBackgroundDownload(resumePkg);
+                return;
+            }
+            checkForUpdates();
         } else {
             checkForUpdates();
         }
