@@ -117,15 +117,28 @@ SYS_PROPS = {
     "persist.device_config.runtime_native.usap_pool_enabled": "true",
     "dalvik.vm.usap_pool_size_max": "2",
     "dalvik.vm.usap_pool_size_min": "1",
+    "ro.pixelos.build.version": "18.0-20261226-r29",
 }
 patch_props(SYS_IMG, "system/build.prop", SYS_PROPS, "u:object_r:system_file:s0")
 patch_props(
     SYS_IMG,
     "system/product/etc/build.prop",
-    {"dalvik.vm.usap_pool_size_max": "2", "dalvik.vm.usap_pool_size_min": "1"},
+    {
+        "dalvik.vm.usap_pool_size_max": "2",
+        "dalvik.vm.usap_pool_size_min": "1",
+        "ro.pixelos.build.version": "18.0-20261226-r29",
+    },
     "u:object_r:system_file:s0",
 )
-patch_props(VND_IMG, "build.prop", {"ro.apk_verity.mode": "0"}, "u:object_r:vendor_file:s0")
+patch_props(
+    VND_IMG,
+    "build.prop",
+    {
+        "ro.apk_verity.mode": "0",
+        "ro.pixelos.build.version": "18.0-20261226-r29",
+    },
+    "u:object_r:vendor_file:s0",
+)
 
 # 5. Build and install upgraded PixelSystemUpdater.apk (v1829: GitHub fallback, redirect Range resume, post-install success UI/notification, full /cache sweep)
 UPD_APK = os.path.join(ROOT, "out/_build_updater/PixelSystemUpdater.apk")
@@ -141,7 +154,23 @@ ea_set system/system_ext/priv-app/PixelSystemUpdater/PixelSystemUpdater.apk secu
 p_upd = subprocess.run(["debugfs", "-w", SYS_IMG], input=upd_cmds, text=True, capture_output=True)
 if p_upd.returncode != 0:
     raise RuntimeError(f"debugfs failed for PixelSystemUpdater.apk: {p_upd.stderr}")
-print(f"[OK] Installed PixelSystemUpdater.apk v1829 ({os.path.getsize(UPD_APK)} bytes)")
+print(f"[OK] Installed PixelSystemUpdater.apk v1830 ({os.path.getsize(UPD_APK)} bytes)")
+
+# 5b. Whitelist org.pixelos.daisy.updater for hidden APIs so IRecoverySystem.rebootRecoveryWithCommand(String)
+# writes the BCB directly to /misc instead of throwing NoSuchMethodException under targetSdk 36.
+hiddenapi_xml = """<?xml version="1.0" encoding="utf-8"?>
+<config>
+    <hidden-api-whitelisted-app package="org.pixelos.daisy.updater" />
+</config>
+"""
+dbg_write_text(
+    SYS_IMG,
+    "system/system_ext/etc/sysconfig/pixelos-updater-hiddenapi.xml",
+    hiddenapi_xml,
+    mode="0100644",
+    selinux="u:object_r:system_file:s0",
+)
+print("[OK] Installed system/system_ext/etc/sysconfig/pixelos-updater-hiddenapi.xml")
 
 # 6. Validate both images with e2fsck -fn
 for label, img in [("system", SYS_IMG), ("vendor", VND_IMG)]:
