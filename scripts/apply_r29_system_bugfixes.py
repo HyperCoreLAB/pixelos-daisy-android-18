@@ -119,6 +119,12 @@ SYS_PROPS = {
     "dalvik.vm.usap_pool_size_min": "1",
 }
 patch_props(SYS_IMG, "system/build.prop", SYS_PROPS, "u:object_r:system_file:s0")
+patch_props(
+    SYS_IMG,
+    "system/product/etc/build.prop",
+    {"dalvik.vm.usap_pool_size_max": "2", "dalvik.vm.usap_pool_size_min": "1"},
+    "u:object_r:system_file:s0",
+)
 patch_props(VND_IMG, "build.prop", {"ro.apk_verity.mode": "0"}, "u:object_r:vendor_file:s0")
 
 # 5. Validate both images with e2fsck -fn
