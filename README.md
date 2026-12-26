@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest">
-    <img src="https://img.shields.io/badge/Download-v18.0--20261226--r28-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
+    <img src="https://img.shields.io/badge/Download-v18.0--20261226--r29-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
   </a>
   <a href="INSTALL.md">
     <img src="https://img.shields.io/badge/Guide-Flash%20%26%20Root-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Installation Guide"/>
@@ -71,15 +71,19 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   <img src="assets/highlights-cards.svg" alt="Highlights Cards" width="100%"/>
 </p>
 
-### What's New in `v18.0-20261226-r28`
+### What's New in `v18.0-20261226-r29`
 
-- **Google Play Services Crash & ANR Fix (Clean-Flash Permanent):**
-  - Raised background and cached process limits (`ro.sys.fw.bg_apps_limit=16`, `ro.vendor.qti.sys.fw.bg_apps_limit=16`, `max_cached_processes=16`, `max_phantom_processes=32`) so `gms.ui`, `gms.unstable`, and Play Store stop getting killed and cold-restarted mid-use.
-  - Fixed duplicate `vfs_cache_pressure 80` overrides in `vendor/etc/init/hw/init.qcom.rc` so `/proc/sys/vm/vfs_cache_pressure` stays at `60` natively from `init` with zero SELinux denials.
-  - Added version-tracked one-time `speed-profile` AOT compilation for Google Play Services (including `--secondary-dex` Chimera modules) and Play Store in `/system/bin/pixelos_daisy_init.sh` — runs automatically after a clean flash and re-runs once whenever Play Services updates.
-  - Whitelisted `com.google.android.gms`, `com.google.android.gsf`, and `com.android.vending` from Doze and app hibernation with `active` standby bucket and background AppOps allowed.
-  - Removed a premature `exit 0` in `pixelos_daisy_init.sh` and added `wait` before final exit so `init` no longer kills background optimization subshells early.
-  - Stamped `ro.pixelos.build.version=18.0-20261226-r28` across `system`, `product`, and `vendor` so the built-in System Updater accurately shows the build as up to date.
+- **Built-in System Updater Overhaul (`PixelSystemUpdater.apk` `v1830`):**
+  - Fixed automatic Recovery BCB flashing by adding `/system/system_ext/etc/sysconfig/pixelos-updater-hiddenapi.xml` (`hiddenApiEnforcementPolicy=0`), allowing `IRecoverySystem.rebootRecoveryWithCommand()` to write directly to `/misc` without throwing `NoSuchMethodException`.
+  - Fixed recovery package path to `/data/cache/system_update.zip` (matching `/data` in `PixelOSRecovery_daisy.img`'s `recovery.fstab`).
+  - Added a zero-rate-limit GitHub redirect fallback when `api.github.com` hits HTTP 403, multi-hop HTTP `206` Range resume, persistent resume state, and full `PixelUpdater` diagnostics.
+  - Added post-install **"System update installed successfully"** notification and confirmation screen, plus automatic `/data/cache` cleanup of old update ZIPs.
+- **System, RAM & Log Fixes (Clean-Flash Permanent):**
+  - Trimmed the idle USAP pool (`dalvik.vm.usap_pool_size_max=2`, `min=1` across `system` and `product`), dropping idle USAP processes from 8 to 4 (~60 MB RAM freed) while keeping fast app launches.
+  - Fixed SELinux-denied VM writes (`extra_free_kbytes=49152`, `dirty_ratio=15`) by moving them from `vendor` init to `/system/etc/init/pixelos_daisy.rc` (`u:r:init:s0`), and removed duplicate failing `schedutil` writes.
+  - Silenced 8,500+/hr `WifiDataStall` logcat spam on the legacy `wcnss` driver (`log.tag.WifiDataStall=S`) and removed dead `/vendor/etc/perf/perfboostsconfig.xml.bak`.
+  - Includes all `r28` Google Play Services crash/ANR fixes (`bg_apps_limit=16`, `max_cached_processes=16`, `vfs_cache_pressure=60`, Doze/hibernation exemptions, and version-tracked one-time AOT compilation).
+  - Stamped `ro.pixelos.build.version=18.0-20261226-r29` across `system`, `product`, and `vendor`.
 
 ### Included from Previous Releases
 
@@ -95,7 +99,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
 | **Pixel UI, Launcher & Boot** | Android 18 Pixel Launcher with native App Drawer Monet themed icons, working At a Glance, Lock Screen Shortcuts, 16 Pixel wallpapers, unmodified Google Messages, and a pure white 2026 Gradient "G" boot splash and boot animation. |
 | **Universal Recovery ZIP** | Static `aarch64` `update-binary` + bundled `busybox` with 512 MiB chunked images, direct active-slot flashing, eMMC SHA-256 readback verification, and OTA CMS signing matching `PixelOSRecovery_daisy.img`. |
 
-### How to Flash (`v18.0-20261226-r28`)
+### How to Flash (`v18.0-20261226-r29`)
 
 - **Recovery / ADB Sideload:**
   1. Boot `PixelOSRecovery_daisy.img` (or OrangeFox / TWRP). If coming from another ROM, run **Format Data** first.
@@ -106,7 +110,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   3. **A/B Recovery Note:** After `adb sideload` hits 100%, the phone automatically reboots back into recovery once so the updated slot settles. This is normal — just tap **Reboot system now**.
   4. Sign in to Google Play Store and install or update **Google Chrome** and **Files by Google**.
 - **Fastboot:** Extract `Google_PixelOS_Android18_daisy.zip` and run `flash_fastboot.sh` (Linux/macOS) or `flash_fastboot.bat` (Windows).
-- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `845e62d0bfc8f921d2fe9d3d73f5401da8b819378bdb3cdea6cdb65de5c5fe53`
+- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `78a37e38952f19401a5f472674fa02c9e563200d4548d903ce9267958c3159b2`
 - **Optional Root:** Never rooted by default. `Magisk-v31.1.apk` is included in the release assets if you want to root manually.
 
 <p align="center">

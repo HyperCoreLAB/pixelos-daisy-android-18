@@ -713,7 +713,7 @@
           <path fill="#34A853" d="M12 23c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.91c-1.08.72-2.45 1.16-4.17 1.16-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
         </svg>
       </div>
-      <div class="badge"><span class="dot"></span> Android 18 (v18.0-20261226-r28) · Xiaomi Mi A2 Lite (daisy)</div>
+      <div class="badge"><span class="dot"></span> Android 18 (v18.0-20261226-r29) · Xiaomi Mi A2 Lite (daisy)</div>
       <h1>Google PixelOS Android 18<br/>for Xiaomi Mi A2 Lite</h1>
       <p>
         A daily-driver Android 18 build for the Snapdragon 625 (MSM8953 / Adreno 506) running on Linux 4.9.
@@ -722,7 +722,7 @@
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest" target="_blank">
-          Download ROM (r28)
+          Download ROM (r29)
         </a>
         <a class="btn btn-secondary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/raw/main/recovery/PixelOSRecovery_daisy.img">
           Recovery IMG
@@ -739,7 +739,7 @@
     <div class="stats reveal">
       <div class="stat-card">
         <div class="stat-val c-blue">Android 18</div>
-        <div class="stat-label">v18.0-20261226-r28 · Pixel UI</div>
+        <div class="stat-label">v18.0-20261226-r29 · Pixel UI</div>
       </div>
       <div class="stat-card">
         <div class="stat-val c-green">2.5 GB ZRAM</div>
@@ -775,8 +775,8 @@
           <div class="card-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <h3>Google Play Services Stability (r28)</h3>
-          <p>Fixed intermittent Play Services crashes and ANRs by raising cached/background process headroom (<code>max_cached_processes=16</code>, <code>bg_apps_limit=16</code>), tuning <code>vfs_cache_pressure=60</code> in vendor init, and running one-time AOT compilation for GMS &amp; Play Store per version.</p>
+          <h3>Play Services, RAM &amp; Updater (r29)</h3>
+          <p>Fixed Play Services crashes/ANRs, trimmed the idle USAP pool to <code>1–2</code> (~60 MB RAM freed), fixed SELinux VM writes (<code>extra_free_kbytes=49152</code>, <code>dirty_ratio=15</code>, <code>vfs_cache_pressure=60</code>), silenced 8,500+/hr <code>WifiDataStall</code> log spam, and upgraded the built-in System Updater with GitHub fallback, HTTP <code>206</code> resume, hidden-API BCB recovery install, and post-install success confirmation.</p>
         </div>
 
         <div class="card reveal">
