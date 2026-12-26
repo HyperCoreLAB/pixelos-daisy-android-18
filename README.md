@@ -81,8 +81,12 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 | **Chrome & Chromium Browsers** | Redirected `NativeOnlySandboxedProcessService*` to `SandboxedProcessService*` inside `services.jar` (`ComputerEngine` and `ActiveServices`) alongside `IsolatedUidRange` and `ProcessList.createProcessGroup` guards for Linux 4.9. Chrome spawns `com.android.chrome_zygote` and `sandboxed_process0` cleanly without crashes. |
 | **Google Messages, Wallpaper & Visual Polish** | Bundled unmodified Google-signed `PrebuiltBugle.apk`, removed conflicting AOSP `ThemePicker.apk`, added `PIXEL_2026_EXPERIENCE` + `ro.opa.eligible_device=true` for Gemini, and crafted pure white (`#FFFFFF`) Google "G" `splash.img` and 1080×2280 boot animation. |
 
-### Release Summary (`v18.0-20261226-r26`)
+### Release Summary (`v18.0-20261226-r27`)
 
+- **Upgraded Native System Update (True Background Downloads, HTTP Resume & Direct Recovery Install):**
+  - Rebuilt `PixelSystemUpdater.apk` (`v1827`) with a `dataSync` background `ForegroundService` featuring live progress notifications, **HTTP Range resume** across Wi-Fi and mobile data, persisted 6-hour background update checks, and automatic post-update `/cache` cleanup.
+  - Fixed automatic recovery installation by writing directly to `/cache/system_update.zip` (on the 51 GB `/data/cache` partition) and invoking `IRecoverySystem.rebootRecoveryWithCommand()` + `/cache/recovery/command`, bypassing missing `/system/bin/uncrypt` on Android 18 GSI.
+  - Stamped `ro.pixelos.build.version=18.0-20261226-r27` across `system`, `product`, and `vendor` so devices accurately report up-to-date status immediately after updating.
 - **Official Google-Signed Gboard `18.8.4` + Permanent Clear-Storage-Proof Rambler:**
   - Replaced legacy Gboard with unmodified Google-signed **Gboard `18.8.4.1022711984-release-arm64-v8a`** split cluster in `/system/product/app/LatinImeGoogle/`.
   - Added two SELinux-clean resident init services (`pixelos_daisy_gboard` + event-driven `pixelos_daisy_gboard_reloader`) that automatically restore all 36 Rambler + Material 3 Expressive flags, DE voice preferences, and `RECORD_AUDIO` permission even after **App Info -> Clear storage**.
@@ -95,9 +99,8 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
 - **Updated 2026 Gradient Google Boot Splash & Pixel Launcher UI Polish:**
   - Refined pure-white Qualcomm bootloader `splash.img` and boot animation with the 1:1 `220x220` 2026 Gradient "G" logo and compact `180x6` px progress pill bar.
   - Restored clean Pixel Launcher (preserving App Drawer Monet themed icons and removing non-functional Double-tap-to-sleep settings hook).
-  - Native Material 3 **System update** under **Settings -> System -> System update** delivers updates over both Wi-Fi and mobile data with SHA-256 verification.
 
-### How to Flash (`v18.0-20261226-r26`)
+### How to Flash (`v18.0-20261226-r27`)
 
 - **Recovery / ADB Sideload:**
   1. Boot into `PixelOSRecovery_daisy.img` (or OrangeFox / TWRP). For a clean install from another ROM, select **Format Data** first.
@@ -105,7 +108,7 @@ Rather than stripping away features to chase synthetic numbers, every bottleneck
   3. **Important A/B Recovery Note:** After `adb sideload` reaches 100%, the device automatically reboots back into recovery so the updated slot settles cleanly — this is normal. Simply tap **Reboot system now** to boot into Android 18.
   4. Sign in to Google Play Store and install or update **Google Chrome**, **Files by Google**, and **Android System Intelligence** as needed.
 - **Fastboot:** Extract `Google_PixelOS_Android18_daisy.zip` and run `flash_fastboot.sh` (Linux/macOS) or `flash_fastboot.bat` (Windows).
-- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `dcc84cc96461f75c8ae555d612c5a75e5bf830993d3827f3ce5d40d45847784e`
+- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `cdfd205137962a4519c086eb3b679cc4dd9e0d425a943c022d55ac1966f4d5e4`
 - **Optional Root:** The ROM is never rooted by default. `Magisk-v31.1.apk` is provided in the release assets as an optional manual install.
 
 <p align="center">
