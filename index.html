@@ -273,6 +273,82 @@
       backdrop-filter: blur(12px);
     }
     .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.28); }
+    .btn-donate {
+      background: linear-gradient(135deg, var(--bkash), #BE123C);
+      color: #fff;
+      box-shadow: 0 12px 28px rgba(226, 19, 110, 0.36);
+    }
+    .btn-donate:hover { box-shadow: 0 16px 36px rgba(226, 19, 110, 0.55); }
+    .nav-donate-btn {
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(226, 19, 110, 0.55);
+      background: rgba(226, 19, 110, 0.18);
+      color: #FBCFE8;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s, color 0.2s;
+    }
+    .nav-donate-btn:hover {
+      background: var(--bkash);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    /* Donate Bangla QR Popup Modal */
+    .donate-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(2, 6, 23, 0.84);
+      backdrop-filter: blur(14px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .donate-modal.open { display: flex; }
+    .donate-dialog {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      background: #0B1120;
+      border: 1px solid rgba(226, 19, 110, 0.45);
+      border-radius: 26px;
+      padding: 28px 24px 24px;
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .donate-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: #CBD5E1;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.2s, color 0.2s;
+    }
+    .donate-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .donate-dialog .qr-frame {
+      margin: 18px auto 0;
+      max-width: 260px;
+      animation: none;
+    }
 
     /* Animated Divider */
     .divider {
@@ -616,13 +692,13 @@
         </div>
         <span>Google PixelOS 18 · daisy</span>
       </a>
-      <div class="nav-links">
+      <div class="nav-links" style="align-items: center;">
         <a href="#screenshots">Screenshots</a>
-        <a href="#features">Highlights</a>
-        <a href="#install">Installation</a>
-        <a href="#tree">Repository</a>
-        <a href="#support">Support</a>
+        <a href="#features">What's Fixed</a>
+        <a href="#install">Install</a>
+        <a href="#tree">Files</a>
         <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest" target="_blank">Releases</a>
+        <button class="nav-donate-btn" type="button" data-open-donate>Donate</button>
       </div>
     </nav>
   </header>
@@ -637,53 +713,53 @@
           <path fill="#34A853" d="M12 23c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.91c-1.08.72-2.45 1.16-4.17 1.16-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
         </svg>
       </div>
-      <div class="badge"><span class="dot"></span> Android 18 (SDK 37) · Xiaomi Mi A2 Lite (daisy)</div>
-      <h1>Google PixelOS Android 18<br/>Built for Xiaomi Mi A2 Lite</h1>
+      <div class="badge"><span class="dot"></span> Android 18 (v18.0-20261226-r28) · Xiaomi Mi A2 Lite (daisy)</div>
+      <h1>Google PixelOS Android 18<br/>for Xiaomi Mi A2 Lite</h1>
       <p>
-        Carefully engineered for Snapdragon 625 (MSM8953) and Adreno 506 on Linux 4.9. Every major bottleneck —
-        from Chrome sandboxing and Control Center blur stalls to post-unlock CPU frequency locks — has been
-        resolved cleanly without stripping away Pixel features.
+        A daily-driver Android 18 build for the Snapdragon 625 (MSM8953 / Adreno 506) running on Linux 4.9.
+        Built and tested directly on my own Mi A2 Lite — keeping full Pixel features intact while fixing
+        Play Services stability, Chrome sandboxing, hardware video decoding, audio, and everyday smoothness.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest" target="_blank">
-          Download Final ROM ZIP
+          Download ROM (r28)
         </a>
         <a class="btn btn-secondary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/raw/main/recovery/PixelOSRecovery_daisy.img">
-          Download Recovery IMG
-        </a>
-        <a class="btn btn-secondary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/raw/main/root/Magisk-v31.1.apk">
-          Download Magisk v31.1
+          Recovery IMG
         </a>
         <a class="btn btn-secondary" href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/blob/main/INSTALL.md" target="_blank">
-          Read Install Guide
+          Install Guide
         </a>
+        <button class="btn btn-donate" type="button" data-open-donate>
+          Donate (Bangla QR)
+        </button>
       </div>
     </section>
 
     <div class="stats reveal">
       <div class="stat-card">
         <div class="stat-val c-blue">Android 18</div>
-        <div class="stat-label">SDK 37 · Authentic Pixel UI</div>
+        <div class="stat-label">v18.0-20261226-r28 · Pixel UI</div>
       </div>
       <div class="stat-card">
-        <div class="stat-val c-green">2.0 GB ZRAM</div>
-        <div class="stat-label">LZ4 Compressed Multitasking</div>
+        <div class="stat-val c-green">2.5 GB ZRAM</div>
+        <div class="stat-label">LZ4 · Stable Play Services</div>
       </div>
       <div class="stat-card">
-        <div class="stat-val c-yellow">652 MHz Idle</div>
-        <div class="stat-label">Cool Thermals &amp; Balanced I/O</div>
+        <div class="stat-val c-yellow">1/255 Dimming</div>
+        <div class="stat-label">Smooth Brightness · Zero Flicker</div>
       </div>
       <div class="stat-card">
-        <div class="stat-val c-red">Chrome Ready</div>
-        <div class="stat-label">Sandboxed Renderers Fixed</div>
+        <div class="stat-val c-red">Built-in OTA</div>
+        <div class="stat-label">Resume Downloads · Auto Flash</div>
       </div>
     </div>
 
     <div class="divider"></div>
 
     <section id="screenshots" class="reveal">
-      <h2 class="sec-title">Live Screenshots on Xiaomi Mi A2 Lite</h2>
-      <p class="sec-sub">Captured directly on hardware. Hover to pause or click any screenshot to view full size.</p>
+      <h2 class="sec-title">Screenshots from Mi A2 Lite</h2>
+      <p class="sec-sub">Real captures from the phone. Hover to pause, or click any shot to zoom in.</p>
       <div class="carousel-shell">
         <div class="carousel-track" id="screenshotTrack"></div>
       </div>
@@ -692,55 +768,55 @@
     <div class="divider"></div>
 
     <section id="features" class="reveal">
-      <h2 class="sec-title">Engineered from Root Cause Up</h2>
-      <p class="sec-sub">Every fix has been tested and verified live on hardware before packaging.</p>
+      <h2 class="sec-title">What's Fixed Under the Hood</h2>
+      <p class="sec-sub">Everything below is baked permanently into system and vendor — survives clean flashes and data wipes.</p>
       <div class="grid">
+        <div class="card reveal">
+          <div class="card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>Google Play Services Stability (r28)</h3>
+          <p>Fixed intermittent Play Services crashes and ANRs by raising cached/background process headroom (<code>max_cached_processes=16</code>, <code>bg_apps_limit=16</code>), tuning <code>vfs_cache_pressure=60</code> in vendor init, and running one-time AOT compilation for GMS &amp; Play Store per version.</p>
+        </div>
+
         <div class="card reveal">
           <div class="card-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/></svg>
           </div>
-          <h3>Chrome &amp; Chromium Compatibility</h3>
-          <p>Clean <code>services.jar</code> redirect of <code>NativeOnlySandboxedProcessService*</code> to <code>SandboxedProcessService*</code> with kernel 4.9 <code>AppZygote</code> guards so modern Chromium browsers render seamlessly.</p>
+          <h3>Chrome &amp; Hardware Video</h3>
+          <p>Fixed Chromium sandboxed renderers on Linux 4.9 inside <code>services.jar</code>, and repaired Venus hardware video decoding (<code>h264</code>, <code>hevc</code>, <code>vp9</code>, <code>vp8</code>) plus bKash QR &amp; Flutter camera previews.</p>
         </div>
 
         <div class="card reveal">
           <div class="card-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           </div>
-          <h3>Smooth Control Center &amp; Zero Flicker</h3>
-          <p>Removed the 89 px real-time Gaussian blur overhead in SystemUI (<code>persist.sysui.disableBlur=true</code>), enabled dirty-region rendering, and prevented app open/close blank-display flicker.</p>
-        </div>
-
-        <div class="card reveal">
-          <div class="card-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
-          </div>
-          <h3>Cool Thermals &amp; Fast App Updates</h3>
-          <p>Fixed the post-unlock 2.016 GHz CPU frequency lock, tuned <code>thermal-engine.conf</code>, optimized eMMC read-ahead to 128 KB, and capped background <code>dex2oat</code> threads during Play Store updates.</p>
+          <h3>Zero Flicker &amp; 1/255 Brightness</h3>
+          <p>Disabled heavy blur passes on Adreno 506, lowered the hardware light HAL minimum clamp from <code>12/255</code> to <code>1/255</code> for real night dimming, and kept Recents and app switching smooth.</p>
         </div>
 
         <div class="card reveal">
           <div class="card-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           </div>
-          <h3>Google Messages &amp; Gemini Ready</h3>
-          <p>Includes the original Google-signed <code>PrebuiltBugle.apk</code> permanently in <code>/system</code> so Google Messages survives clean flashes, plus Pixel 2025 sysconfig features for Gemini.</p>
+          <h3>Gboard 18.8.4 + Instant Gemini</h3>
+          <p>Ships with Google-signed Gboard <code>18.8.4</code> and Rambler voice typing that persists even after clearing storage, plus pre-warmed power-button Gemini and unmodified Google Messages.</p>
         </div>
 
         <div class="card reveal">
           <div class="card-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           </div>
-          <h3>Crash-Free Wallpaper &amp; Style</h3>
-          <p>Eliminated the duplicate AOSP ThemePicker conflict so Google Pixel Wallpaper &amp; Style opens reliably alongside circular Pixel icons and a full-bleed Pixel Camera icon.</p>
+          <h3>Pixel Launcher, Themed Icons &amp; At a Glance</h3>
+          <p>Includes native App Drawer Monet themed icons, working At a Glance &amp; Lock Screen Shortcuts, 16 Pixel wallpapers, and a clean white 2026 Google boot splash.</p>
         </div>
 
         <div class="card reveal">
           <div class="card-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
           </div>
-          <h3>Verified Integrity &amp; White Boot</h3>
-          <p>Both ext4 images pass <code>e2fsck -fn</code> cleanly, paired with a pure white RLE24 Google splash screen, white 1080×2280 boot animation, and SHA-256 readback verification in recovery.</p>
+          <h3>Native System Updater &amp; Clean Calls</h3>
+          <p>Built-in System Updater with background downloads, HTTP resume, and direct recovery flashing. In-call earpiece, speaker, and mic audio all work out of the box.</p>
         </div>
       </div>
     </section>
@@ -748,28 +824,28 @@
     <div class="divider"></div>
 
     <section id="install" class="reveal">
-      <h2 class="sec-title">Clean Installation Steps</h2>
-      <p class="sec-sub">Flash with OrangeFox / TWRP via ADB Sideload, or directly from your PC using Fastboot.</p>
+      <h2 class="sec-title">How to Flash</h2>
+      <p class="sec-sub">Works with PixelOS Recovery, OrangeFox, TWRP (ADB Sideload), or directly via Fastboot.</p>
       <div class="steps">
         <div class="step reveal">
           <span class="step-num">STEP 01</span>
-          <h3>Boot Custom Recovery</h3>
-          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Enter Fastboot mode (Volume Down + Power) and boot OrangeFox or TWRP recovery.</p>
+          <h3>Boot Recovery</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Boot into <code>PixelOSRecovery_daisy.img</code>, OrangeFox, or TWRP from Fastboot (Volume Down + Power).</p>
         </div>
         <div class="step reveal">
           <span class="step-num">STEP 02</span>
-          <h3>Format Data</h3>
-          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Select <strong>Format Data</strong> when coming from another ROM to ensure a clean, error-free boot.</p>
+          <h3>Format Data (Clean Install)</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Coming from another ROM? Format Data first. Updating from an older PixelOS 18 build? You can dirty flash.</p>
         </div>
         <div class="step reveal">
           <span class="step-num">STEP 03</span>
-          <h3>Sideload ROM ZIP</h3>
-          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Run <code>adb sideload Google_PixelOS_Android18_daisy.zip</code>. The installer verifies SHA-256 automatically.</p>
+          <h3>Sideload the ZIP</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Run <code>adb sideload Google_PixelOS_Android18_daisy.zip</code>. The installer checks SHA-256 automatically.</p>
         </div>
         <div class="step reveal">
           <span class="step-num">STEP 04</span>
-          <h3>Reboot &amp; Setup</h3>
-          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">Recovery may reboot back to Recovery once (normal A/B slot switch) — tap <strong>Reboot System</strong>, then install Google Chrome and Files by Google from Play Store.</p>
+          <h3>Reboot to System</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-top:8px;">After sideload finishes, the phone reboots back to Recovery once (normal for A/B). Tap <strong>Reboot system now</strong>, then grab Chrome &amp; Files from Play Store.</p>
         </div>
       </div>
     </section>
@@ -777,24 +853,22 @@
     <div class="divider"></div>
 
     <section id="tree" class="reveal">
-      <h2 class="sec-title">Repository Layout</h2>
-      <p class="sec-sub">Organized source scripts, recovery, optional Magisk root, and verified release checksums.</p>
+      <h2 class="sec-title">Repository Files</h2>
+      <p class="sec-sub">Scripts, recovery image, optional Magisk APK, and release checksums.</p>
       <pre>pixelos-daisy-android-18/
-├── index.html                        # Animated showcase &amp; download website
-├── README.md                         # Project overview, fixes &amp; support
-├── INSTALL.md                        # Recovery, Fastboot &amp; Magisk root guide
+├── index.html                        # Project page &amp; Bangla QR donate modal
+├── README.md                         # Overview, changelog &amp; flashing notes
+├── INSTALL.md                        # Recovery, Fastboot &amp; optional Magisk guide
 ├── SECURITY_UPDATE.md                # Security patch notes
 ├── assets/
-│   ├── hero-banner.svg               # Animated SVG banner
-│   ├── divider.svg                   # Animated gradient divider
-│   └── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
+│   ├── bkash-bangla-qr.jpg           # Bangla QR code for bKash support
+│   └── screenshots/                  # 15 hardware screenshots
+├── installer/                        # Static aarch64 recovery flasher &amp; busybox
 ├── recovery/
-│   └── PixelOSRecovery_daisy.img     # PixelOS Recovery image for daisy
+│   └── PixelOSRecovery_daisy.img     # PixelOS Recovery for daisy
 ├── root/
-│   └── Magisk-v31.1.apk              # Verified Magisk APK
-├── scripts/
-│   ├── build_pixelos_images.sh       # System &amp; vendor ext4 build pipeline
-│   └── update_security_patch.sh      # Security patch updater
+│   └── Magisk-v31.1.apk              # Optional root manager (never pre-rooted)
+├── scripts/                          # Image patchers, packager &amp; OTA signer
 └── release/
     ├── Google_PixelOS_Android18_daisy.zip.sha256
     └── flash_fastboot.sh</pre>
@@ -805,25 +879,30 @@
     <section id="support" class="reveal">
       <div class="support-card">
         <div>
-          <span class="step-num" style="background: linear-gradient(135deg, #E2136E, #F43F5E);">SUPPORT THE MAINTAINER</span>
-          <h2 class="sec-title" style="margin-top: 4px;">Keep Xiaomi Mi A2 Lite Alive</h2>
+          <span class="step-num" style="background: linear-gradient(135deg, #E2136E, #F43F5E);">SUPPORT THE BUILD</span>
+          <h2 class="sec-title" style="margin-top: 4px;">Buy Me a Coffee or Meal</h2>
           <p style="color: #CBD5E1; margin-top: 12px; font-size: 0.98rem;">
-            Bringing a smooth, stable Android 18 build to the Xiaomi Mi A2 Lite took seven consecutive days of
-            late-night coding, debugging, and countless flashes — often skipping meals just to solve tough kernel,
-            graphics, and framework issues properly.
+            Keeping Android 18 running well on a 2018 Snapdragon 625 takes a lot of late nights,
+            debugging, and test flashes. Everything here is free and ad-free for everyone.
           </p>
           <p style="color: var(--muted); margin-top: 12px; font-size: 0.94rem;">
-            Please try the ROM first. If you enjoy using it on your device and want to support future updates,
-            you can scan the Bangla QR code using bKash or any supported Bangladeshi banking app.
+            Flash the ROM and try it first. If it brought your Mi A2 Lite back to life and you want to
+            support future updates and security patches, click below to scan my Bangla QR with bKash
+            or any Bangladeshi banking app.
           </p>
-          <div class="bkash-box">
-            <span style="color: #F472B6; font-weight: 700; font-size: 0.85rem;">bKash (BD)</span>
-            <span class="bkash-num" id="bkashNum">01934169243</span>
-            <button class="copy-btn" id="copyBtn" type="button">Copy</button>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:22px;">
+            <button class="btn btn-donate" type="button" data-open-donate>
+              Donate · Open Bangla QR
+            </button>
+            <div class="bkash-box" style="margin-top:0;">
+              <span style="color: #F472B6; font-weight: 700; font-size: 0.85rem;">bKash</span>
+              <span class="bkash-num" id="bkashNum">01934169243</span>
+              <button class="copy-btn" id="copyBtn" type="button">Copy</button>
+            </div>
           </div>
         </div>
         <div class="qr-wrap">
-          <div class="qr-frame">
+          <div class="qr-frame" style="cursor:pointer;" data-open-donate title="Click to enlarge Bangla QR">
             <img src="assets/bkash-bangla-qr.jpg" alt="bKash Bangla QR 01934169243" />
           </div>
         </div>
@@ -833,9 +912,33 @@
 
   <footer>
     Maintained by <a href="https://github.com/HyperCoreLAB" target="_blank">HyperCoreLAB</a> ·
-    <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18" target="_blank">GitHub Repository</a> ·
+    <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18" target="_blank">GitHub</a> ·
+    <a href="#" data-open-donate>Donate</a> ·
     Xiaomi Mi A2 Lite (<code>daisy</code>)
   </footer>
+
+  <!-- Donate Bangla QR Popup Modal -->
+  <div class="donate-modal" id="donateModal" role="dialog" aria-modal="true" aria-labelledby="donateTitle" aria-hidden="true">
+    <div class="donate-dialog">
+      <button class="donate-close" id="donateClose" type="button" aria-label="Close">&times;</button>
+      <span class="step-num" style="background: linear-gradient(135deg, #E2136E, #F43F5E); margin-bottom: 10px;">BANGLA QR · BKASH</span>
+      <h3 id="donateTitle" style="font-size: 1.3rem; font-weight: 800; color: #fff;">Support daisy Development</h3>
+      <p style="color: var(--muted); font-size: 0.88rem; margin-top: 6px;">
+        Scan with bKash or any supported Bangladeshi banking app.
+      </p>
+      <div class="qr-frame">
+        <img src="assets/bkash-bangla-qr.jpg" alt="bKash Bangla QR - 01934169243" />
+      </div>
+      <div class="bkash-box" style="margin-top: 18px;">
+        <span style="color: #F472B6; font-weight: 700; font-size: 0.85rem;">bKash</span>
+        <span class="bkash-num">01934169243</span>
+        <button class="copy-btn" id="modalCopyBtn" type="button">Copy</button>
+      </div>
+      <p style="color: var(--muted); font-size: 0.8rem; margin-top: 12px;">
+        Thank you for helping keep the Xiaomi Mi A2 Lite alive.
+      </p>
+    </div>
+  </div>
 
   <script>
     // Scroll Progress Bar
@@ -871,13 +974,40 @@
       });
     });
 
-    // Copy bKash Number Button
-    const copyBtn = document.getElementById('copyBtn');
-    copyBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText('01934169243').then(() => {
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
+    // Copy bKash Number Buttons (page + modal)
+    function wireCopy(btn) {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText('01934169243').then(() => {
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+        });
       });
+    }
+    wireCopy(document.getElementById('copyBtn'));
+    wireCopy(document.getElementById('modalCopyBtn'));
+
+    // Donate Bangla QR Popup Modal
+    const donateModal = document.getElementById('donateModal');
+    const donateClose = document.getElementById('donateClose');
+    function openDonateModal(e) {
+      if (e) e.preventDefault();
+      donateModal.classList.add('open');
+      donateModal.setAttribute('aria-hidden', 'false');
+    }
+    function closeDonateModal() {
+      donateModal.classList.remove('open');
+      donateModal.setAttribute('aria-hidden', 'true');
+    }
+    document.querySelectorAll('[data-open-donate]').forEach((el) => {
+      el.addEventListener('click', openDonateModal);
+    });
+    donateClose.addEventListener('click', closeDonateModal);
+    donateModal.addEventListener('click', (e) => {
+      if (e.target === donateModal) closeDonateModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDonateModal();
     });
   </script>
   <div class="lightbox" id="lightbox" aria-hidden="true">

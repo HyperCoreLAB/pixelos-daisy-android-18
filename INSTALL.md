@@ -53,7 +53,8 @@ Works via **both `adb sideload` and Internal Storage / SD Card** on PixelOS Reco
    - The installer verifies device, partition sizes, writes `splash`, `vendor`, `system`, and `boot` directly to your **current active slot** (preserving your slot's known-good modem/firmware), and verifies every partition with **SHA-256 eMMC readback**.
 
 4. **Reboot to System:**
-   - Select **Reboot system now**. First boot takes ~60–90 seconds.
+   - After `adb sideload` reaches 100%, the phone automatically reboots back into Recovery once so the updated A/B slot settles cleanly. This is normal — just tap **Reboot system now**.
+   - First boot takes about 60–90 seconds. Once you sign in to Play Store, install or update **Google Chrome** and **Files by Google**.
 
 ---
 
