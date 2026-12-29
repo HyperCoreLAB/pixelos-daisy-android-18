@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r66"
+VERSION = "18.0-20261229-kodiak-r68"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -629,18 +629,14 @@ try:
         ("LatinIMEGooglePrebuilt", "LatinIMEGooglePrebuilt.apk"),
         ("WebViewGoogle", "WebViewGoogle.apk.gz"),
         ("WebViewGoogle-Stub", "WebViewGoogle-Stub.apk"),
+        ("Chrome", "Chrome.apk.gz"),
         ("Chrome-Stub", "Chrome-Stub.apk"),
     ):
         add_cmds.extend(dbg_mkdir_cmds(f"system/product/app/{adir}"))
         add_cmds.extend(dbg_write_cmds(f"system/product/app/{adir}/{afile}", f"{p11_dir}/{afile}"))
-    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6, WebView.gz & Chrome-Stub")
+    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6, WebView.gz & permanent Chrome.apk.gz (104MB)")
 
-    # Install official Pixel 11 Pro XL PrebuiltBugle.apk (fixes Android 18 writable-DCL libscytale_v2_jni.so crash!)
-    k_bugle = "/home/riajul/rom_build/kodiak_stock/bugle/PrebuiltBugle.apk"
-    if os.path.isfile(k_bugle):
-        add_cmds.extend(dbg_mkdir_cmds("system/product/priv-app/PrebuiltBugle"))
-        add_cmds.extend(dbg_write_cmds("system/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk", k_bugle))
-        print("[OK] Installed official Pixel 11 Pro XL PrebuiltBugle.apk (0 ARMv8.2 LSE, read-only libscytale_v2_jni.so)")
+    # PrebuiltBugle.apk (176MB) moved to Play Store so full Pixel 11 Chrome.apk.gz (104MB) fits permanently in /system and survives factory reset.
 
     # Install official Pixel 11 Pro XL SetupWizardPrebuilt_versioned (com.google.android.setupwizard)
     k_suw = "/home/riajul/rom_build/kodiak_stock/setupwizard/SetupWizardPrebuilt_versioned.apk"
@@ -904,6 +900,9 @@ try:
     <bool name="config_enable_screen_time_on_battery_usage">true</bool>
     <bool name="config_show_top_level_battery">true</bool>
     <bool name="config_show_charging_sounds">true</bool>
+    <bool name="config_show_emergency_settings">false</bool>
+    <bool name="config_show_emergency_gesture_settings">false</bool>
+    <bool name="config_show_emergency_info_in_device_info">false</bool>
     <string name="config_settingsintelligence_package_name" translatable="false">com.google.android.settings.intelligence</string>
 </resources>
 ''',
