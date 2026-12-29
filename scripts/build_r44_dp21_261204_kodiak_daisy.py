@@ -44,7 +44,8 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r60"
+VERSION = "18.0-20261229-kodiak-r66"
+APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
     assert os.path.exists(p), f"Missing required path: {p}"
@@ -203,10 +204,157 @@ def patch_gsi_services_jar(src_jar, dst_jar):
     finally:
         os.unlink(tmp_dex)
 
-    with zipfile.ZipFile(dst_jar, "w", compression=zipfile.ZIP_STORED) as zout:
+    step1_jar = dst_jar + ".step1.jar"
+    with zipfile.ZipFile(step1_jar, "w", compression=zipfile.ZIP_STORED) as zout:
         zout.writestr("classes.dex", bytes(dex))
         for info, raw in entries:
             zout.writestr(info, raw)
+
+    # Apply Chrome/Chromium NativeOnlySandboxedProcessService* -> SandboxedProcessService* redirect
+    # via apktool smali patch on ActiveServices.retrieveServiceLocked & ComputerEngine.getServiceInfo
+    assert os.path.exists(APKTOOL_JAR), f"Missing {APKTOOL_JAR}"
+    with tempfile.TemporaryDirectory(prefix="svc_smali_") as smali_tmp:
+        dec_dir = os.path.join(smali_tmp, "dec")
+        rebuilt_jar = os.path.join(smali_tmp, "rebuilt.jar")
+        subprocess.run(["java", "-jar", APKTOOL_JAR, "d", "-f", "--no-res", "-o", dec_dir, step1_jar], check=True)
+
+        # 1. ActiveServices.smali
+        as_path = os.path.join(dec_dir, "smali", "com", "android", "server", "am", "ActiveServices.smali")
+        as_txt = open(as_path, "r", encoding="utf-8").read()
+        as_sig = (
+            ".method private retrieveServiceLocked(Landroid/content/Intent;Ljava/lang/String;ZILjava/lang/String;"
+            "Ljava/lang/String;Ljava/lang/String;IIIZZZZLandroid/app/ForegroundServiceDelegationOptions;ZZZ)"
+            "Lcom/android/server/am/ActiveServices$ServiceLookupResult;"
+        )
+        as_idx = as_txt.find(as_sig)
+        assert as_idx != -1, "ActiveServices.retrieveServiceLocked signature not found"
+        as_anchor = "move-object/from16 v3, p1"
+        as_pos = as_txt.find(as_anchor, as_idx)
+        assert as_pos != -1 and as_pos - as_idx < 400, "ActiveServices anchor not found"
+        as_insert = (
+            as_anchor
+            + "\n\n    invoke-static {v3}, Lcom/android/server/am/ActiveServices;->rewriteNativeOnlyIntent(Landroid/content/Intent;)V"
+        )
+        as_helper = """
+.method private static rewriteNativeOnlyIntent(Landroid/content/Intent;)V
+    .locals 4
+
+    if-eqz p0, :cond_ret
+
+    invoke-virtual {p0}, Landroid/content/Intent;->getComponent()Landroid/content/ComponentName;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {v0}, Landroid/content/ComponentName;->getClassName()Ljava/lang/String;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_ret
+
+    const-string v2, "NativeOnlySandboxedProcessService"
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_ret
+
+    const-string v3, "SandboxedProcessService"
+
+    invoke-virtual {v1, v2, v3}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;
+
+    move-result-object v1
+
+    new-instance v2, Landroid/content/ComponentName;
+
+    invoke-virtual {v0}, Landroid/content/ComponentName;->getPackageName()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-direct {v2, v0, v1}, Landroid/content/ComponentName;-><init>(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-virtual {p0, v2}, Landroid/content/Intent;->setComponent(Landroid/content/ComponentName;)Landroid/content/Intent;
+
+    :cond_ret
+    return-void
+.end method
+"""
+        as_txt = as_txt[:as_pos] + as_insert + as_txt[as_pos + len(as_anchor):] + as_helper
+        open(as_path, "w", encoding="utf-8").write(as_txt)
+
+        # 2. ComputerEngine.smali
+        ce_path = os.path.join(dec_dir, "smali_classes3", "com", "android", "server", "pm", "ComputerEngine.smali")
+        ce_txt = open(ce_path, "r", encoding="utf-8").read()
+        ce_sig = ".method public final getServiceInfo(Landroid/content/ComponentName;JI)Landroid/content/pm/ServiceInfo;"
+        ce_idx = ce_txt.find(ce_sig)
+        assert ce_idx != -1, "ComputerEngine.getServiceInfo signature not found"
+        ce_anchor = ".locals 7"
+        ce_pos = ce_txt.find(ce_anchor, ce_idx)
+        assert ce_pos != -1 and ce_pos - ce_idx < 200, "ComputerEngine anchor not found"
+        ce_insert = (
+            ce_anchor
+            + "\n\n    invoke-static {p1}, Lcom/android/server/pm/ComputerEngine;->rewriteNativeOnlyComponent(Landroid/content/ComponentName;)Landroid/content/ComponentName;\n\n    move-result-object p1"
+        )
+        ce_helper = """
+.method private static rewriteNativeOnlyComponent(Landroid/content/ComponentName;)Landroid/content/ComponentName;
+    .locals 4
+
+    if-eqz p0, :cond_ret
+
+    invoke-virtual {p0}, Landroid/content/ComponentName;->getClassName()Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    const-string v1, "NativeOnlySandboxedProcessService"
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_ret
+
+    const-string v2, "SandboxedProcessService"
+
+    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;
+
+    move-result-object v0
+
+    new-instance v3, Landroid/content/ComponentName;
+
+    invoke-virtual {p0}, Landroid/content/ComponentName;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-direct {v3, v1, v0}, Landroid/content/ComponentName;-><init>(Ljava/lang/String;Ljava/lang/String;)V
+
+    return-object v3
+
+    :cond_ret
+    return-object p0
+.end method
+"""
+        ce_txt = ce_txt[:ce_pos] + ce_insert + ce_txt[ce_pos + len(ce_anchor):] + ce_helper
+        open(ce_path, "w", encoding="utf-8").write(ce_txt)
+
+        subprocess.run(["java", "-jar", APKTOOL_JAR, "b", "-o", rebuilt_jar, dec_dir], check=True)
+        with zipfile.ZipFile(rebuilt_jar, "r") as zr:
+            dex_names = sorted([n for n in zr.namelist() if n.startswith("classes") and n.endswith(".dex")])
+            assert len(dex_names) >= 1, "No classes*.dex in rebuilt services.jar"
+            with zipfile.ZipFile(dst_jar, "w", compression=zipfile.ZIP_STORED) as zout:
+                for dn in dex_names:
+                    raw_d = zr.read(dn)
+                    zout.writestr(dn, raw_d)
+                for info, raw in entries:
+                    zout.writestr(info, raw)
+        p = subprocess.run([DEXDUMP, "-f", dst_jar], capture_output=True)
+        if p.returncode != 0:
+            raise RuntimeError(f"dexdump failed on final services.jar: {p.stderr[:500]}")
+        print(f"[OK] Patched ActiveServices + ComputerEngine NativeOnly redirect ({len(dex_names)} dex files, dexdump 0 errors)")
+    os.unlink(step1_jar)
 
 
 print(f"[1/5] Copying {BASE_IMG} -> {OUT_IMG} (keeping r41 backup untouched)...")
@@ -274,11 +422,33 @@ try:
         "system/product/priv-app/PrebuiltDeskClockGoogle_76112331",
         "system/product/priv-app/CustomizationBundlePrebuiltFullVersionStable",
         "system/product/priv-app/CreativeAssistant",
+        "system/product/priv-app/SettingsIntelligence",
+        "system/product/priv-app/AndroidSystemIntelligence",
+        "system/product/priv-app/AndroidAutoStubPrebuilt",
+        "system/product/priv-app/AgentUnderstanderPrebuilt",
+        "system/product/priv-app/PrebuiltGmsCore/m/independent",
+        "system/product/app/WebViewGoogle",
+        "system/product/app/LatinImeGoogle",
+        "system/product/app/AiIconsPrebuiltRelease",
+        "system/product/app/PlayAutoInstallConfig",
         "system/product/app/GoogleContacts",
+        "system/product/app/Gemini",
         "system/product/app/GoogleCalendarSyncAdapter",
         "system/product/app/PixelThemesStub",
         "system/system_ext/priv-app/YourWidgetsStub",
         "system/product/overlay/VerifierResOverlay.apk",
+        "system/product/overlay/PixelOSWallpaperOverlay.apk",
+        "system/product/etc/default-permissions/default-permissions_aiicons.xml",
+        "system/bin/pixelos_daisy_gboard_reloader.sh",
+        "system/bin/pmgd",
+        "system/etc/init/pmgd.rc",
+        "system/lib64/libpmgd_flags_rust.dylib.so",
+        "system/lib64/libpmgd_statslog.dylib.so",
+        "system/app/PrintSpooler",
+        "system/app/GooglePrintRecommendationService",
+        "system/app/BasicDreams",
+        "system/priv-app/TagGoogle",
+        "system/priv-app/MusicFX",
         "system/priv-app/TeleService",
         "system/priv-app/BackupRestoreConfirmation",
         "system/priv-app/BuiltInPrintService",
@@ -382,20 +552,19 @@ try:
         "StorageManagerGoogle", "TelephonyGoogle", "AvatarPickerGoogle",
         "SetupWizardPixelPrebuilt_versioned",
         "SystemUI-ScreenRecordingMarkup",
+        "TurboAdapter",
         "SystemUIClocks-BigNum", "SystemUIClocks-Calligraphy", "SystemUIClocks-Growth",
         "SystemUIClocks-Inflate", "SystemUIClocks-Metro", "SystemUIClocks-NumOverlap",
         "SystemUIClocks-Weather",
     ]:
         add_apk_dir(f"{KODIAK}/system_ext/priv-app/{name}", f"system/system_ext/priv-app/{name}")
 
-    add_apk_dir(f"{KODIAK}/system_ext/app/AccessibilityMenu", "system/system_ext/app/AccessibilityMenu")
-
     for name in [
         "TeleService",
-        "BackupRestoreConfirmation", "BuiltInPrintService", "ContactsPicker",
-        "CredentialManager", "ExternalStorageProvider", "EyeDropper",
+        "BackupRestoreConfirmation", "ContactsPicker",
+        "CredentialManager", "ExternalStorageProvider",
         "FusedLocation", "InputDevices", "IntentResolver", "LocalTransport",
-        "MmsService", "ONS", "PrivateSpace",
+        "MmsService", "ONS",
         "ProxyHandler", "SettingsProvider", "SharedStorageBackup", "Shell",
         "TelecomShim", "TelephonyProvider", "VpnDialogs",
     ]:
@@ -403,9 +572,9 @@ try:
 
     for name in [
         "CameraExtensionsProxy", "CarrierDefaultApp", "CertInstaller",
-        "CompanionDeviceManager", "EasterEgg", "GoogleAppSearchAiSealConfig",
-        "KeyChain", "PacProcessor", "SecureElement", "Stk",
-        "VirtualDeviceManager", "WallpaperBackup",
+        "CompanionDeviceManager", "GoogleAppSearchAiSealConfig",
+        "KeyChain", "PacProcessor", "SecureElement",
+        "WallpaperBackup",
     ]:
         add_apk_dir(f"{KODIAK}/system/system/app/{name}", f"system/app/{name}")
 
@@ -434,11 +603,37 @@ try:
             add_cmds.extend(dbg_write_cmds(f"system/product/overlay/{f}", full))
 
     add_apk_dir(f"{KODIAK_PKGS}/product/app/PixelThemesStub2026", "system/product/app/PixelThemesStub2026")
-    for k_priv in ("CustomizationBundlePrebuiltFullVersionStable", "CreativeAssistant"):
+    for k_priv in ("CreativeAssistant",):
         src_dir = f"{KODIAK_PKGS}/product/priv-app/{k_priv}"
         if os.path.isdir(src_dir):
             add_apk_dir(src_dir, f"system/product/priv-app/{k_priv}")
             print(f"[OK] Installed official Pixel 11 Pro XL {k_priv}")
+
+    # Install genuine Pixel 11 Pro XL (kodiak) full AiAi (Android System Intelligence), SettingsIntelligenceGoogle,
+    # Turbo (Adaptive Battery / Extreme Charging / Battery Usage), Files by Google, Gboard 18.6, WebView.apk.gz & Chrome-Stub!
+    p11_dir = "/home/riajul/rom_build/kodiak_stock/p11_battery_files"
+    for ov_f in ("PixelBatteryLotXOverlay.apk", "PixelBatteryHealthOverlay.apk", "SettingsGoogleKodiakOverlay.apk"):
+        if os.path.isfile(f"{p11_dir}/{ov_f}"):
+            add_cmds.extend(dbg_write_cmds(f"system/product/overlay/{ov_f}", f"{p11_dir}/{ov_f}"))
+    if os.path.isfile(f"{p11_dir}/default-permissions.xml"):
+        add_cmds.extend(dbg_write_cmds("system/product/etc/default-permissions/default-permissions.xml", f"{p11_dir}/default-permissions.xml"))
+    for pdir, papk in (
+        ("DevicePersonalizationAiAiPrebuiltPixel2026", "DevicePersonalizationAiAiPrebuiltPixel2026.apk"),
+        ("SettingsIntelligenceGooglePrebuilt", "SettingsIntelligenceGooglePrebuilt.apk"),
+        ("TurboPrebuilt", "TurboPrebuilt.apk"),
+        ("FilesPrebuilt", "FilesPrebuilt.apk"),
+    ):
+        add_cmds.extend(dbg_mkdir_cmds(f"system/product/priv-app/{pdir}"))
+        add_cmds.extend(dbg_write_cmds(f"system/product/priv-app/{pdir}/{papk}", f"{p11_dir}/{papk}"))
+    for adir, afile in (
+        ("LatinIMEGooglePrebuilt", "LatinIMEGooglePrebuilt.apk"),
+        ("WebViewGoogle", "WebViewGoogle.apk.gz"),
+        ("WebViewGoogle-Stub", "WebViewGoogle-Stub.apk"),
+        ("Chrome-Stub", "Chrome-Stub.apk"),
+    ):
+        add_cmds.extend(dbg_mkdir_cmds(f"system/product/app/{adir}"))
+        add_cmds.extend(dbg_write_cmds(f"system/product/app/{adir}/{afile}", f"{p11_dir}/{afile}"))
+    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6, WebView.gz & Chrome-Stub")
 
     # Install official Pixel 11 Pro XL PrebuiltBugle.apk (fixes Android 18 writable-DCL libscytale_v2_jni.so crash!)
     k_bugle = "/home/riajul/rom_build/kodiak_stock/bugle/PrebuiltBugle.apk"
@@ -567,6 +762,17 @@ try:
         import io
         wp_work = os.path.join(work, "wp_rro")
         os.makedirs(os.path.join(wp_work, "res/drawable-nodpi"), exist_ok=True)
+        os.makedirs(os.path.join(wp_work, "res/values"), exist_ok=True)
+        with open(os.path.join(wp_work, "res/values/values.xml"), "w") as fh:
+            fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_dozeAlwaysOnDisplayAvailable">false</bool>
+    <bool name="config_dozeAlwaysOnEnabled">false</bool>
+    <bool name="config_dozeAfterScreenOffByDefault">false</bool>
+    <bool name="config_dozePulsePickup">false</bool>
+    <string name="config_dozeComponent" translatable="false"></string>
+</resources>
+''')
         with zipfile.ZipFile(k_wp_apk) as zw:
             im = Image.open(io.BytesIO(zw.read("res/drawable/kodiak_midnight_haze_light.jpg"))).convert("RGB")
         tw, th = 1080, 2280
@@ -666,6 +872,88 @@ try:
 ''')
     add_cmds.extend(dbg_write_cmds("system/system_ext/etc/permissions/privapp-permissions-phone-kodiak.xml", phone_perms_tmp))
 
+    # Install official Pixel 11 Pro XL (kodiak) cloud Gemini suite + sysconfig flags (reclaims PixelAIPrebuilt & PixelSensePrebuilt)
+    gem_dir = "/home/riajul/rom_build/kodiak_stock/gemini_check"
+    for sc_xml in ("gemini_experience.xml", "gemini_intelligence_device.xml", "contextual_search.xml", "nga.xml"):
+        add_cmds.extend(dbg_write_cmds(f"system/product/etc/sysconfig/{sc_xml}", f"{gem_dir}/{sc_xml}"))
+    add_cmds.extend(dbg_write_cmds("system/product/etc/permissions/com.google.android.pcs.xml", f"{gem_dir}/com.google.android.pcs.xml"))
+    for pdir, papk in (
+        ("GeminiShell_305", "GeminiShell_305.apk"),
+        ("PrebuiltPixelCoreServices", "PrebuiltPixelCoreServices.apk"),
+    ):
+        add_cmds.extend(dbg_mkdir_cmds(f"system/product/priv-app/{pdir}"))
+        add_cmds.extend(dbg_write_cmds(f"system/product/priv-app/{pdir}/{papk}", f"{gem_dir}/{papk}"))
+    print("[OK] Installed Pixel 11 Pro XL GeminiShell_305 + PrebuiltPixelCoreServices + GEMINI_EXPERIENCE flags (reclaimed PixelAI/PixelSense/AiIcons)")
+
+    # Build permanent PixelOSPixel11SettingsOverlay.apk & PixelOSPixel11SettingsProviderOverlay.apk (priority 9999)
+    # Ensures Battery Info (Manufacture/First Use/Cycle Count), Battery Usage Summary, DT2W & Pixel 11 Pro XL defaults survive EVERY factory reset!
+    for ov_dir, pkg_name, target_pkg, out_apk, res_xml in (
+        (
+            "p11_settings_rro",
+            "com.pixelos.daisy.pixel11.settings.overlay",
+            "com.android.settings",
+            "PixelOSPixel11SettingsOverlay.apk",
+            '''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_adaptive_alert_vibration_enabled">true</bool>
+    <bool name="config_adaptive_touch_sensitivity_enabled">true</bool>
+    <bool name="config_battery_index_enabled">true</bool>
+    <bool name="config_show_glanceable_hub_toggle_setting_mobile">true</bool>
+    <bool name="config_battery_first_use_date_enabled">true</bool>
+    <bool name="config_app_battery_usage_list_enabled">true</bool>
+    <bool name="config_enable_screen_time_on_battery_usage">true</bool>
+    <bool name="config_show_top_level_battery">true</bool>
+    <bool name="config_show_charging_sounds">true</bool>
+    <string name="config_settingsintelligence_package_name" translatable="false">com.google.android.settings.intelligence</string>
+</resources>
+''',
+        ),
+        (
+            "p11_settingsprov_rro",
+            "com.pixelos.daisy.pixel11.settingsprovider.overlay",
+            "com.android.providers.settings",
+            "PixelOSPixel11SettingsProviderOverlay.apk",
+            '''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="def_double_tap_to_sleep">true</bool>
+    <bool name="def_double_tap_to_wake">true</bool>
+    <bool name="def_wake_gesture_enabled">true</bool>
+    <string name="def_device_name" translatable="false">Pixel 11 Pro XL</string>
+    <string name="def_device_name_simple" translatable="false">Pixel 11 Pro XL</string>
+</resources>
+''',
+        ),
+    ):
+        ov_w = os.path.join(work, ov_dir)
+        os.makedirs(os.path.join(ov_w, "res/values"), exist_ok=True)
+        with open(os.path.join(ov_w, "res/values/values.xml"), "w") as fh:
+            fh.write(res_xml)
+        with open(os.path.join(ov_w, "AndroidManifest.xml"), "w") as fh:
+            fh.write(f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="{pkg_name}"
+    android:versionCode="61"
+    android:versionName="61.0">
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="{target_pkg}"
+        android:isStatic="true"
+        android:priority="9999" />
+</manifest>
+''')
+        ov_flat = os.path.join(ov_w, "res.zip")
+        ov_un = os.path.join(ov_w, "un.apk")
+        ov_out = os.path.join(ov_w, out_apk)
+        subprocess.run([AAPT2, "compile", "--dir", os.path.join(ov_w, "res"), "-o", ov_flat], check=True)
+        subprocess.run([AAPT2, "link", "-I", ANDROID_JAR, "--manifest", os.path.join(ov_w, "AndroidManifest.xml"), "-o", ov_un, ov_flat], check=True)
+        subprocess.run([ZIPALIGN, "-f", "4", ov_un, ov_out], check=True)
+        subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-key-alias", "pixelos", "--ks-pass", "pass:android", "--key-pass", "pass:android", ov_out], check=True)
+        add_cmds.extend(dbg_write_cmds(f"system/product/overlay/{out_apk}", ov_out))
+
+    # Install clean SELinux-compliant pixelos_daisy.rc (zero denied writes, oneshot gboard, no reloader loop)
+    add_cmds.extend(dbg_write_cmds("system/etc/init/pixelos_daisy.rc", os.path.join(ROOT, "scripts/pixelos_daisy_r62.rc")))
+    print("[OK] Installed clean SELinux-compliant pixelos_daisy_r62.rc")
+
     # Install kodiak SELinux mac_permissions.xml so SettingsGoogle (uid 1000) & SystemUIGoogle get seinfo=platform!
     add_cmds.extend(dbg_write_cmds(
         "system/etc/selinux/plat_mac_permissions.xml",
@@ -676,65 +964,25 @@ try:
         f"{KODIAK}/system_ext/etc/selinux/system_ext_mac_permissions.xml",
     ))
 
-    # Update pixelos_daisy_init.sh: override TFLite ARMv8.2 back-gesture ML model + r49 performance/QS/Gemini/badge fixes
-    init_sh = subprocess.run(["debugfs", "-R", "cat system/bin/pixelos_daisy_init.sh", OUT_IMG], capture_output=True, text=True, check=True).stdout
-    if "pixelos_r49_done" not in init_sh:
-        r49_block = '''
-# R49 kodiak-daisy QS smoothness, fast Gemini trigger, At a Glance permissions, 60Hz low-latency & badges
-cmd device_config override systemui use_back_gesture_ml_model false >/dev/null 2>&1 || true
-cmd device_config override launcher com.android.launcher3.enable_notification_count_badge true >/dev/null 2>&1 || true
-cmd device_config put activity_manager max_cached_processes 10 >/dev/null 2>&1 || true
-cmd device_config put activity_manager_native_boot use_freezer false >/dev/null 2>&1 || true
-settings put system min_refresh_rate 60.0 >/dev/null 2>&1 || true
-settings put system peak_refresh_rate 60.0 >/dev/null 2>&1 || true
-settings put global cached_apps_freezer disabled >/dev/null 2>&1 || true
-pm grant com.google.android.as android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
-am set-standby-bucket com.google.android.googlequicksearchbox active >/dev/null 2>&1 || true
-am set-standby-bucket com.google.android.apps.bard active >/dev/null 2>&1 || true
-am set-standby-bucket com.google.android.soundpicker working_set >/dev/null 2>&1 || true
-if [ ! -f /data/local/tmp/.pixelos_r49_done ]; then
-    settings put global device_name "Pixel 11 Pro XL" >/dev/null 2>&1 || true
-    settings put secure bluetooth_name "Pixel 11 Pro XL" >/dev/null 2>&1 || true
-    settings put secure notification_badging 1 >/dev/null 2>&1 || true
-    settings put secure accessibility_reduce_transparency 1 >/dev/null 2>&1 || true
-    settings put global disable_window_blurs 1 >/dev/null 2>&1 || true
-    settings put global power_button_long_press_duration_ms 250 >/dev/null 2>&1 || true
-    cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
-    (
-        sleep 15
-        nice -n 19 cmd package compile -m speed-profile com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
-        nice -n 19 cmd package compile -m speed-profile com.google.android.apps.bard >/dev/null 2>&1 || true
-        nice -n 19 cmd package compile -m speed-profile com.google.android.soundpicker >/dev/null 2>&1 || true
-        nice -n 19 cmd package compile -m speed-profile com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
-        nice -n 19 cmd package compile -m speed-profile com.android.systemui >/dev/null 2>&1 || true
-    ) &
-    touch /data/local/tmp/.pixelos_r49_done 2>/dev/null || true
-fi
-'''
-        init_sh = init_sh.replace("\nwait\nexit 0", r49_block + "\nwait\nexit 0") if "\nwait\nexit 0" in init_sh else init_sh + r49_block
-        init_tmp = os.path.join(work, "pixelos_daisy_init.sh")
-        with open(init_tmp, "w", newline="\n") as fh:
-            fh.write(init_sh)
-        add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_init.sh", init_tmp, mode="0100755"))
+    # Install clean rewritten single-pass deduplicated pixelos_daisy_init.sh (r62)
+    add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_init.sh", os.path.join(ROOT, "scripts/pixelos_daisy_init_r62.sh"), mode="0100755"))
+    print("[OK] Installed clean rewritten pixelos_daisy_init_r62.sh")
 
-    # Keep Gboard Rambler DE prefs permanently enforced even if Gboard rewrites its prefs XML
+    # Convert pixelos_daisy_gboard.sh to one-shot (keep Rambler flag/DE seeding, remove 1s poll loop)
     gb_sh = subprocess.run(["debugfs", "-R", "cat system/bin/pixelos_daisy_gboard.sh", OUT_IMG], capture_output=True, text=True, check=True).stdout
-    if "enable_voice_input" in gb_sh and "pref_key_enable_jetson_in_toolbar" in gb_sh and "grep -q 'name=\"enable_voice_input\"'" not in gb_sh:
+    if "# Lightweight resident watcher:" in gb_sh:
+        gb_sh = gb_sh.split("# Lightweight resident watcher:")[0].rstrip("\n") + "\nexit 0\n"
+    if "enable_voice_input" in gb_sh and "grep -q 'name=\"enable_voice_input\"'" not in gb_sh:
         gb_sh = gb_sh.replace(
-            '|| ! "$TB" grep -q \'name="show_rambler_dict_settings"\' "$FLAG_FILE" 2>/dev/null; then',
-            '|| ! "$TB" grep -q \'name="show_rambler_dict_settings"\' "$FLAG_FILE" 2>/dev/null \\\n        || ! "$TB" grep -q \'name="enable_voice_input"\' "$PREF_DE_FILE" 2>/dev/null; then',
+            "|| ! \"$TB\" grep -q 'name=\"show_rambler_dict_settings\"' \"$FLAG_FILE\" 2>/dev/null; then",
+            "|| ! \"$TB\" grep -q 'name=\"show_rambler_dict_settings\"' \"$FLAG_FILE\" 2>/dev/null \\\n        || ! \"$TB\" grep -q 'name=\"enable_voice_input\"' \"$PREF_DE_FILE\" 2>/dev/null; then",
             1,
         )
-        gb_sh = gb_sh.replace(
-            '    if [ -d "$APP_CE" ] && [ ! -f "$FLAG_FILE" ]; then\n        apply_gboard_rambler\n    fi',
-            '    if [ -d "$APP_CE" ] && { [ ! -f "$FLAG_FILE" ] || [ ! -f "$PREF_DE_FILE" ] || ! "$TB" grep -q \'name="enable_voice_input"\' "$PREF_DE_FILE" 2>/dev/null; }; then\n        apply_gboard_rambler\n    fi',
-            1,
-        )
-        gb_tmp = os.path.join(work, "pixelos_daisy_gboard.sh")
-        with open(gb_tmp, "w", newline="\n") as fh:
-            fh.write(gb_sh)
-        add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_gboard.sh", gb_tmp, mode="0100755", selinux="u:object_r:installd_exec:s0"))
-        print("[OK] Hardened pixelos_daisy_gboard.sh to auto-heal Gboard Rambler DE prefs across reboots/resets")
+    gb_tmp = os.path.join(work, "pixelos_daisy_gboard.sh")
+    with open(gb_tmp, "w", newline="\n") as fh:
+        fh.write(gb_sh)
+    add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_gboard.sh", gb_tmp, mode="0100755", selinux="u:object_r:installd_exec:s0"))
+    print("[OK] Converted pixelos_daisy_gboard.sh to one-shot (removed resident poll loop)")
 
     run_debugfs(OUT_IMG, add_cmds)
 
@@ -750,6 +998,15 @@ fi
             ("ro.product.marketname", "Pixel 11 Pro XL"),
             ("ro.product.model", "Pixel 11 Pro XL"),
             ("ro.config.wallpaper", "/system/product/media/kodiak_default_wallpaper.jpg"),
+            ("charging_string.apply_lotx", "true"),
+            ("ro.boot.warranty.sku", "EMA"),
+            ("dalvik.vm.dex2oat-threads", "3"),
+            ("dalvik.vm.dex2oat-cpu-set", "0,1,2"),
+            ("dalvik.vm.image-dex2oat-threads", "4"),
+            ("pm.dexopt.install", "speed-profile"),
+            ("pm.dexopt.bg-dexopt", "speed-profile"),
+            ("net.tcp.buffersize.wifi", "524288,1048576,4194304,262144,524288,2097152"),
+            ("net.tcp.buffersize.lte", "524288,1048576,2097152,262144,524288,1048576"),
         ):
             if re.search(rf"^{re.escape(k)}=", txt, flags=re.M):
                 txt = re.sub(rf"^{re.escape(k)}=.*$", f"{k}={v}", txt, flags=re.M)

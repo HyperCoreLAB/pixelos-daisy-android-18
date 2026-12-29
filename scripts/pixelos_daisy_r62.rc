@@ -1,0 +1,63 @@
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r66)
+
+on init
+    setprop ro.surface_flinger.supports_background_blur 0
+    setprop persist.sys.sf.disable_blurs 1
+    setprop persist.device_config.activity_manager_native_boot.use_freezer false
+
+# Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1 so SettingsProvider grants WRITE_DEVICE_CONFIG without weakening SELinux
+service pixelos_daisy_boot /system/bin/sh /system/bin/pixelos_daisy_init.sh
+    user root
+    group root shell system
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+# One-shot Gboard Rambler hook (u:r:installd:s0) triggered at ce_available and boot_completed (no resident poll loop)
+service pixelos_daisy_gboard /system/bin/pixelos_daisy_gboard.sh
+    user root
+    group root
+    seclabel u:r:installd:s0
+    oneshot
+    disabled
+
+on post-fs-data
+    stop traced
+    stop traced_probes
+
+on property:sys.user.0.ce_available=true
+    start pixelos_daisy_gboard
+
+on property:sys.boot_completed=1
+    stop traced
+    stop traced_probes
+    write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/swappiness 100
+    write /proc/sys/vm/vfs_cache_pressure 60
+    write /proc/sys/vm/extra_free_kbytes 49152
+    write /proc/sys/vm/dirty_ratio 15
+    write /proc/sys/vm/dirty_background_ratio 5
+    write /sys/block/mmcblk0/queue/read_ahead_kb 128
+    write /proc/sys/vm/dirty_writeback_centisecs 1000
+    write /proc/sys/vm/dirty_expire_centisecs 500
+    write /proc/sys/net/core/rmem_max 16777216
+    write /proc/sys/net/core/rmem_default 524288
+    write /proc/sys/net/core/wmem_max 16777216
+    write /proc/sys/net/core/wmem_default 524288
+    write /proc/sys/net/ipv4/tcp_rmem "4096 524288 16777216"
+    write /proc/sys/net/ipv4/tcp_wmem "4096 524288 16777216"
+    write /proc/sys/net/ipv4/tcp_window_scaling 1
+    write /proc/sys/net/ipv4/tcp_sack 1
+    write /proc/sys/net/ipv4/tcp_fastopen 3
+    write /proc/sys/net/ipv4/tcp_slow_start_after_idle 0
+    write /proc/sys/net/ipv4/tcp_low_latency 1
+    write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 5
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
+    write /sys/class/kgsl/kgsl-3d0/max_pwrlevel 0
+    write /sys/class/kgsl/kgsl-3d0/idle_timer 250
+    start pixelos_daisy_gboard
+    start pixelos_daisy_boot
+
+on property:vendor.post_boot.parsed=1
+    write /sys/block/mmcblk0/queue/read_ahead_kb 128
+    write /sys/block/mmcblk0/bdi/read_ahead_kb 128
