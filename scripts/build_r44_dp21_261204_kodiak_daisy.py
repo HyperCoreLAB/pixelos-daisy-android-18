@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r59"
+VERSION = "18.0-20261229-kodiak-r60"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
     assert os.path.exists(p), f"Missing required path: {p}"
@@ -275,7 +275,6 @@ try:
         "system/product/priv-app/CustomizationBundlePrebuiltFullVersionStable",
         "system/product/priv-app/CreativeAssistant",
         "system/product/app/GoogleContacts",
-        "system/product/app/Gemini",
         "system/product/app/GoogleCalendarSyncAdapter",
         "system/product/app/PixelThemesStub",
         "system/system_ext/priv-app/YourWidgetsStub",
@@ -435,6 +434,11 @@ try:
             add_cmds.extend(dbg_write_cmds(f"system/product/overlay/{f}", full))
 
     add_apk_dir(f"{KODIAK_PKGS}/product/app/PixelThemesStub2026", "system/product/app/PixelThemesStub2026")
+    for k_priv in ("CustomizationBundlePrebuiltFullVersionStable", "CreativeAssistant"):
+        src_dir = f"{KODIAK_PKGS}/product/priv-app/{k_priv}"
+        if os.path.isdir(src_dir):
+            add_apk_dir(src_dir, f"system/product/priv-app/{k_priv}")
+            print(f"[OK] Installed official Pixel 11 Pro XL {k_priv}")
 
     # Install official Pixel 11 Pro XL PrebuiltBugle.apk (fixes Android 18 writable-DCL libscytale_v2_jni.so crash!)
     k_bugle = "/home/riajul/rom_build/kodiak_stock/bugle/PrebuiltBugle.apk"
@@ -676,9 +680,14 @@ try:
     init_sh = subprocess.run(["debugfs", "-R", "cat system/bin/pixelos_daisy_init.sh", OUT_IMG], capture_output=True, text=True, check=True).stdout
     if "pixelos_r49_done" not in init_sh:
         r49_block = '''
-# R49 kodiak-daisy QS smoothness, fast Gemini trigger, At a Glance permissions & badges
+# R49 kodiak-daisy QS smoothness, fast Gemini trigger, At a Glance permissions, 60Hz low-latency & badges
 cmd device_config override systemui use_back_gesture_ml_model false >/dev/null 2>&1 || true
 cmd device_config override launcher com.android.launcher3.enable_notification_count_badge true >/dev/null 2>&1 || true
+cmd device_config put activity_manager max_cached_processes 10 >/dev/null 2>&1 || true
+cmd device_config put activity_manager_native_boot use_freezer false >/dev/null 2>&1 || true
+settings put system min_refresh_rate 60.0 >/dev/null 2>&1 || true
+settings put system peak_refresh_rate 60.0 >/dev/null 2>&1 || true
+settings put global cached_apps_freezer disabled >/dev/null 2>&1 || true
 pm grant com.google.android.as android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
 am set-standby-bucket com.google.android.googlequicksearchbox active >/dev/null 2>&1 || true
 am set-standby-bucket com.google.android.apps.bard active >/dev/null 2>&1 || true
@@ -707,6 +716,25 @@ fi
         with open(init_tmp, "w", newline="\n") as fh:
             fh.write(init_sh)
         add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_init.sh", init_tmp, mode="0100755"))
+
+    # Keep Gboard Rambler DE prefs permanently enforced even if Gboard rewrites its prefs XML
+    gb_sh = subprocess.run(["debugfs", "-R", "cat system/bin/pixelos_daisy_gboard.sh", OUT_IMG], capture_output=True, text=True, check=True).stdout
+    if "enable_voice_input" in gb_sh and "pref_key_enable_jetson_in_toolbar" in gb_sh and "grep -q 'name=\"enable_voice_input\"'" not in gb_sh:
+        gb_sh = gb_sh.replace(
+            '|| ! "$TB" grep -q \'name="show_rambler_dict_settings"\' "$FLAG_FILE" 2>/dev/null; then',
+            '|| ! "$TB" grep -q \'name="show_rambler_dict_settings"\' "$FLAG_FILE" 2>/dev/null \\\n        || ! "$TB" grep -q \'name="enable_voice_input"\' "$PREF_DE_FILE" 2>/dev/null; then',
+            1,
+        )
+        gb_sh = gb_sh.replace(
+            '    if [ -d "$APP_CE" ] && [ ! -f "$FLAG_FILE" ]; then\n        apply_gboard_rambler\n    fi',
+            '    if [ -d "$APP_CE" ] && { [ ! -f "$FLAG_FILE" ] || [ ! -f "$PREF_DE_FILE" ] || ! "$TB" grep -q \'name="enable_voice_input"\' "$PREF_DE_FILE" 2>/dev/null; }; then\n        apply_gboard_rambler\n    fi',
+            1,
+        )
+        gb_tmp = os.path.join(work, "pixelos_daisy_gboard.sh")
+        with open(gb_tmp, "w", newline="\n") as fh:
+            fh.write(gb_sh)
+        add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_gboard.sh", gb_tmp, mode="0100755", selinux="u:object_r:installd_exec:s0"))
+        print("[OK] Hardened pixelos_daisy_gboard.sh to auto-heal Gboard Rambler DE prefs across reboots/resets")
 
     run_debugfs(OUT_IMG, add_cmds)
 
