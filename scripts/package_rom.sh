@@ -24,10 +24,10 @@ mkdir -p "$WORK/META-INF/com/google/android" "$WORK/images" "$WORK/preinstall"
 
 echo "==> [1/5] Preparing partition images & computing SHA-256..."
 declare -A SRC_MAP=(
-    [splash]="$OUT_DIR/splash_white_pixel.img"
-    [vendor]="$OUT_DIR/vendor.pixelos.img"
-    [system]="$OUT_DIR/system.pixelos.img"
-    [boot]="$OUT_DIR/boot.origkern_ext4.img"
+    [splash]="${SPLASH_IMG:-$OUT_DIR/splash_pixel11_kodiak.img}"
+    [vendor]="${VENDOR_IMG:-$OUT_DIR/vendor.pixelos.img}"
+    [system]="${SYSTEM_IMG:-$OUT_DIR/system.kodiak_daisy.img}"
+    [boot]="${BOOT_IMG:-$OUT_DIR/boot.origkern_ext4.img}"
 )
 
 MANIFEST_ENTRIES=""

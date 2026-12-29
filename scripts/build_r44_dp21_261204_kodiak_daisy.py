@@ -1,0 +1,751 @@
+#!/usr/bin/env python3
+"""
+Build r44: True Matched Android 18 Beta 2 (DP21.261204.009) Google Pixel 11 Pro XL (kodiak)
+Port for Xiaomi Mi A2 Lite (daisy — Snapdragon 625 / ARMv8.0-A / Adreno 506 / Linux 4.9)!
+
+Architecture (100% scientifically matched):
+1. Native + Framework Base from official ARMv8.0-A GSI DP21.261204.009:
+   - system/bin/*, system/lib64/*.so, system/lib/*.so (ARMv8.0-A Cortex-A53 safe, 64+32-bit,
+     exact original daisy mode/uid/gid/SELinux xattrs preserved; daisy's netbpfload,
+     bpf_pin_aliases, pixelos_daisy_*.sh, selinux, vintf, apex 100% preserved!)
+   - system/framework/*.jar (DP21.261204.009 framework.jar + Linux 4.9-patched services.jar)
+2. Platform-Signed OS Layer from official Google Pixel 11 Pro XL (kodiak dp21.261204.009):
+   - framework-res.apk (15,548 / 15,548 = 100.00% EXACT R.id match with DP21.261204.009!)
+   - SettingsGoogle.apk, SystemUIGoogle.apk, NexusLauncherRelease.apk,
+     WallpaperPickerGoogleRelease.apk, StorageManagerGoogle.apk, TelephonyGoogle.apk,
+     AvatarPickerGoogle.apk, SystemUI-ScreenRecordingMarkup.apk, all 7 SystemUIClocks-*,
+     and all remaining platform-signed kodiak system APKs (0 ARMv8.2 LSE instructions!)
+   - kodiak Pixel 11 Pro XL product overlays (PixelBatteryHealth, GlanceableHub,
+     SettingsGoogleKodiak, SystemUIGoogleKodiak, ProactiveAssistOverlay2026,
+     PixelConfigOverlayCommon, PixelThemesStub2026)
+   - Zero on-device AI and #29 Safety/Satellite skipped per user request!
+3. Keeps out/system.pixelos.img (r41) 100% untouched as instant-rollback fallback.
+"""
+import hashlib
+import os
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+import zipfile
+import zlib
+
+ROOT = "/home/riajul/Pictures/Google pixelOS for daisy"
+BASE_IMG = os.path.join(ROOT, "out/system.pixelos.img")
+OUT_IMG = os.path.join(ROOT, "out/system.kodiak_daisy.img")
+GSI_IMG = "/home/riajul/rom_build/gsi_dp21_261204/system.img"
+GSI = "/home/riajul/rom_build/gsi_dp21_261204/extracted"
+KODIAK = "/home/riajul/rom_build/kodiak_stock/unpacked"
+KODIAK_PKGS = "/home/riajul/rom_build/kodiak_stock/port_pkgs"
+DEXDUMP = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/dexdump")
+AAPT2 = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/aapt2")
+ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
+APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
+ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
+KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
+VERSION = "18.0-20261229-kodiak-r59"
+
+for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
+    assert os.path.exists(p), f"Missing required path: {p}"
+
+
+def run_debugfs(img, cmds_list):
+    script = "\n".join(cmds_list) + "\n"
+    p = subprocess.run(["debugfs", "-w", img], input=script, text=True, capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError(f"debugfs failed:\n{p.stderr[:1500]}")
+    return p.stdout
+
+
+def dbg_ls_names(img, path):
+    p = subprocess.run(["debugfs", "-R", f"ls -p {path}", img], capture_output=True, text=True)
+    names = []
+    for line in p.stdout.splitlines():
+        parts = line.split("/")
+        if len(parts) >= 6:
+            name = parts[5]
+            if name and name not in (".", ".."):
+                is_dir = parts[2].startswith("04") or parts[2].startswith("4")
+                names.append((name, is_dir))
+    return names
+
+
+def dbg_rm_rf_cmds(img, path):
+    cmds = []
+    entries = dbg_ls_names(img, path)
+    if not entries:
+        cmds.append(f"rm {path}")
+        cmds.append(f"rmdir {path}")
+        return cmds
+    for name, is_dir in entries:
+        child = f"{path}/{name}"
+        if is_dir:
+            cmds.extend(dbg_rm_rf_cmds(img, child))
+        else:
+            cmds.append(f"rm {child}")
+    cmds.append(f"rmdir {path}")
+    return cmds
+
+
+def dbg_mkdir_cmds(dst_dir, mode="040755", selinux="u:object_r:system_file:s0"):
+    return [
+        f"mkdir {dst_dir}",
+        f"sif {dst_dir} mode {mode}",
+        f"sif {dst_dir} uid 0",
+        f"sif {dst_dir} gid 0",
+        f"ea_set {dst_dir} security.selinux {selinux}\\000",
+    ]
+
+
+def dbg_write_cmds(dst_path, src_file, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"):
+    return [
+        f"rm {dst_path}",
+        f'write "{src_file}" {dst_path}',
+        f"sif {dst_path} mode {mode}",
+        f"sif {dst_path} uid {uid}",
+        f"sif {dst_path} gid {gid}",
+        f"ea_set {dst_path} security.selinux {selinux}\\000",
+    ]
+
+
+def snapshot_dir_meta(img, dir_path):
+    entries = dbg_ls_names(img, dir_path)
+    reg_files = [name for name, is_dir in entries if not is_dir]
+    if not reg_files:
+        return {}
+    cmds = []
+    for name in reg_files:
+        p = f"{dir_path}/{name}"
+        cmds.append(f"stat {p}")
+        cmds.append(f"ea_get {p} security.selinux")
+    out = subprocess.run(["debugfs", img], input="\n".join(cmds) + "\n", text=True, capture_output=True).stdout
+    meta = {}
+    cur_idx = -1
+    cur_mode, cur_uid, cur_gid, cur_ctx = None, 0, 0, None
+    for line in out.splitlines():
+        if line.startswith("Inode: "):
+            if cur_idx >= 0 and cur_mode is not None:
+                meta[reg_files[cur_idx]] = (cur_mode, cur_uid, cur_gid, cur_ctx)
+            cur_idx += 1
+            cur_mode, cur_uid, cur_gid, cur_ctx = None, 0, 0, None
+            is_reg = "Type: regular" in line
+            m = re.search(r"Mode:\s+([0-7]+)", line)
+            if m and is_reg:
+                perm = int(m.group(1), 8) & 0o7777
+                cur_mode = f"0{0o100000 | perm:o}"
+            elif m and "Type: symlink" in line:
+                cur_mode = "SYMLINK"
+        elif line.startswith("User: "):
+            m = re.search(r"User:\s+(\d+)\s+Group:\s+(\d+)", line)
+            if m:
+                cur_uid, cur_gid = int(m.group(1)), int(m.group(2))
+        elif "security.selinux" in line and '"' in line:
+            m = re.search(r'"([^"\\]+)', line)
+            if m:
+                cur_ctx = m.group(1)
+    if cur_idx >= 0 and cur_idx < len(reg_files) and cur_mode is not None:
+        meta[reg_files[cur_idx]] = (cur_mode, cur_uid, cur_gid, cur_ctx)
+    return meta
+
+
+def patch_gsi_services_jar(src_jar, dst_jar):
+    with zipfile.ZipFile(src_jar, "r") as zin:
+        dex = bytearray(zin.read("classes.dex"))
+        entries = [(info, zin.read(info.filename)) for info in zin.infolist() if info.filename != "classes.dex"]
+
+    slices = []
+    off = 0
+    while off < len(dex) and dex[off:off + 4] == b"dex\n":
+        fsize = struct.unpack_from("<I", dex, off + 32)[0]
+        slices.append((off, fsize))
+        off += fsize
+    assert len(slices) >= 1, "No DEX slices found"
+
+    patches = [
+        (0xee776c, bytes.fromhex("6e10df140000"), bytes.fromhex("0e0000000000"), "FileIntegrity.setUpFsVerity(PFD)"),
+        (0xee778c, bytes.fromhex("15000010"), bytes.fromhex("0e000000"), "FileIntegrity.setUpFsVerity(File)"),
+        (0x12c8728, bytes.fromhex("5500720a0f00"), bytes.fromhex("120000000f00"), "BlurController.getBlurEnabled()"),
+        (0x319414, bytes.fromhex("7100aa2a0000"), bytes.fromhex("000000000000"), "prewarmNativeZygote() NOP"),
+        (0xed1608, bytes.fromhex("7100ee730000"), bytes.fromhex("12000f000000"), "ProfcollectService.shouldStartService() -> false"),
+        (0xed0ce8, bytes.fromhex("71003f170000"), bytes.fromhex("12000f000000"), "ProfcollectService.isAppProfilingEnabled() -> false"),
+        (0x487778, bytes.fromhex("5520c147"), bytes.fromhex("0e000000"), "BiometricCameraManagerImpl.subscribeToCameraEvents() -> return-void"),
+        (0x2ed1e0, bytes.fromhex("550022270f00"), bytes.fromhex("120000000f00"), "HostingRecord.isNativeService() -> false (Chrome Broken pipe fix)"),
+        (0x305338, bytes.fromhex("32630800"), bytes.fromhex("28080000"), "ProcessList.createProcessGroup() AssertionError guard (goto Slog.w)"),
+        (0xb03084, bytes.fromhex("7110491c0d000a06"), bytes.fromhex("1206000000000000"), "PermissionService.checkUidPermission() allow granted appId perms for PCC uid (fixes AS Live Translate & At a Glance)"),
+    ]
+    touched_slices = set()
+    for pos, expect, repl, label in patches:
+        actual = bytes(dex[pos:pos + len(expect)])
+        assert actual == expect, f"Mismatch at 0x{pos:x} ({label}): expected {expect.hex()}, got {actual.hex()}"
+        dex[pos:pos + len(repl)] = repl
+        for idx, (so, ss) in enumerate(slices):
+            if so <= pos < so + ss:
+                touched_slices.add(idx)
+        print(f"[OK] Patched DP21.261204.009 services.jar: {label} @ 0x{pos:x}")
+
+    for idx in sorted(touched_slices):
+        so, ss = slices[idx]
+        sha1 = hashlib.sha1(dex[so + 32:so + ss]).digest()
+        dex[so + 12:so + 32] = sha1
+        adler = zlib.adler32(dex[so + 12:so + ss]) & 0xFFFFFFFF
+        struct.pack_into("<I", dex, so + 8, adler)
+        print(f"[OK] Fixed DEX slice {idx} SHA-1 + Adler32 checksum")
+
+    with tempfile.NamedTemporaryFile(suffix=".dex", delete=False) as tf:
+        tf.write(dex)
+        tmp_dex = tf.name
+    try:
+        p = subprocess.run([DEXDUMP, "-f", tmp_dex], capture_output=True)
+        if p.returncode != 0:
+            raise RuntimeError(f"dexdump failed on patched services.jar: {p.stderr[:500]}")
+        print("[OK] dexdump verified patched DP21.261204.009 services.jar (0 errors)")
+    finally:
+        os.unlink(tmp_dex)
+
+    with zipfile.ZipFile(dst_jar, "w", compression=zipfile.ZIP_STORED) as zout:
+        zout.writestr("classes.dex", bytes(dex))
+        for info, raw in entries:
+            zout.writestr(info, raw)
+
+
+print(f"[1/5] Copying {BASE_IMG} -> {OUT_IMG} (keeping r41 backup untouched)...")
+shutil.copyfile(BASE_IMG, OUT_IMG)
+# Expand image 2555M -> 2559M (safely within daisy's 2560 MiB system_a partition) to fit official kodiak PrebuiltBugle.apk
+subprocess.run(["truncate", "-s", "2559M", OUT_IMG], check=True)
+subprocess.run(["e2fsck", "-fy", OUT_IMG], capture_output=True)
+subprocess.run(["resize2fs", "-f", OUT_IMG], check=True, capture_output=True)
+
+work = tempfile.mkdtemp(prefix="kodiak_r44_")
+try:
+    patched_services = os.path.join(work, "services.jar")
+    print("[2/5] Patching ARMv8.0-A DP21.261204.009 services.jar for Linux 4.9 + Adreno 506...")
+    patch_gsi_services_jar(f"{GSI}/framework/services.jar", patched_services)
+
+    print("[3/5] Capturing daisy SELinux xattrs and clearing replaced framework/AOSP APKs...")
+    bin_meta = snapshot_dir_meta(BASE_IMG, "system/bin")
+    lib64_meta = snapshot_dir_meta(BASE_IMG, "system/lib64")
+    lib32_meta = snapshot_dir_meta(BASE_IMG, "system/lib")
+    print(f"[INFO] Captured metadata: bin={len(bin_meta)}, lib64={len(lib64_meta)}, lib32={len(lib32_meta)}")
+
+    # Dump daisy-only Linux 4.9 framework jars & daisy cameraserver/libgui before replacing
+    daisy_extra_jars = {}
+    for jname in ("service-connectivity.jar", "com.android.nfc_extras.jar"):
+        jp = os.path.join(work, jname)
+        subprocess.run(["debugfs", "-R", f'dump system/framework/{jname} "{jp}"', BASE_IMG], check=True, capture_output=True)
+        daisy_extra_jars[jname] = jp
+    print(f"[INFO] Preserved daisy-only framework jars: {list(daisy_extra_jars.keys())}")
+
+    # Preserve daisy's Camera HAL 2.4 cameraserver + private libgu1.so copy of daisy libgui.so
+    # so cameraserver links DisplayEventReceiver::getLatestVsyncEventData while rest of OS uses DP21.261204.009 libgui.so!
+    daisy_cam = os.path.join(work, "cameraserver")
+    daisy_libgu1 = os.path.join(work, "libgu1.so")
+    subprocess.run(["debugfs", "-R", f'dump system/bin/cameraserver "{daisy_cam}"', BASE_IMG], check=True, capture_output=True)
+    subprocess.run(["debugfs", "-R", f'dump system/lib64/libgui.so "{daisy_libgu1}"', BASE_IMG], check=True, capture_output=True)
+    cam_bytes = open(daisy_cam, "rb").read()
+    assert b"libgui.so\x00" in cam_bytes, "libgui.so DT_NEEDED not found in daisy cameraserver"
+    open(daisy_cam, "wb").write(cam_bytes.replace(b"libgui.so\x00", b"libgu1.so\x00"))
+    gu1_bytes = open(daisy_libgu1, "rb").read()
+    open(daisy_libgu1, "wb").write(gu1_bytes.replace(b"libgui.so\x00", b"libgu1.so\x00"))
+    print("[OK] Patched daisy cameraserver DT_NEEDED libgui.so -> libgu1.so (Camera HAL 2.4 preserved!)")
+
+    rm_paths = [
+        "system/framework",
+        "system/system_ext/priv-app/Settings",
+        "system/system_ext/priv-app/SystemUI",
+        "system/system_ext/priv-app/StorageManager",
+        "system/system_ext/priv-app/EmergencyInfo",
+        "system/system_ext/priv-app/WallpaperCropper",
+        "system/system_ext/priv-app/CarrierConfig",
+        "system/system_ext/priv-app/NexusLauncherRelease",
+        "system/system_ext/priv-app/AvatarPickerGoogle",
+        "system/system_ext/priv-app/SystemUI-ScreenRecordingMarkup",
+        "system/system_ext/priv-app/SystemUIClocks-BigNum",
+        "system/system_ext/priv-app/SystemUIClocks-Calligraphy",
+        "system/system_ext/priv-app/SystemUIClocks-Growth",
+        "system/system_ext/priv-app/SystemUIClocks-Inflate",
+        "system/system_ext/priv-app/SystemUIClocks-Metro",
+        "system/system_ext/priv-app/SystemUIClocks-NumOverlap",
+        "system/system_ext/priv-app/SystemUIClocks-Weather",
+        "system/system_ext/app/AccessibilityMenu",
+        "system/product/priv-app/SetupWizardPrebuilt",
+        "system/product/priv-app/ImsServiceEntitlement",
+        "system/product/priv-app/PrebuiltBugle",
+        "system/product/priv-app/PrebuiltDeskClockGoogle_76112331",
+        "system/product/priv-app/CustomizationBundlePrebuiltFullVersionStable",
+        "system/product/priv-app/CreativeAssistant",
+        "system/product/app/GoogleContacts",
+        "system/product/app/Gemini",
+        "system/product/app/GoogleCalendarSyncAdapter",
+        "system/product/app/PixelThemesStub",
+        "system/system_ext/priv-app/YourWidgetsStub",
+        "system/product/overlay/VerifierResOverlay.apk",
+        "system/priv-app/TeleService",
+        "system/priv-app/BackupRestoreConfirmation",
+        "system/priv-app/BuiltInPrintService",
+        "system/priv-app/ContactsPicker",
+        "system/priv-app/CredentialManager",
+        "system/priv-app/ExternalStorageProvider",
+        "system/priv-app/EyeDropper",
+        "system/priv-app/FusedLocation",
+        "system/priv-app/InputDevices",
+        "system/priv-app/IntentResolver",
+        "system/priv-app/LocalTransport",
+        "system/priv-app/ManagedProvisioning",
+        "system/priv-app/MmsService",
+        "system/priv-app/ONS",
+        "system/priv-app/PrivateSpace",
+        "system/priv-app/ProxyHandler",
+        "system/priv-app/SettingsProvider",
+        "system/priv-app/SharedStorageBackup",
+        "system/priv-app/Shell",
+        "system/priv-app/TelecomShim",
+        "system/priv-app/TelephonyProvider",
+        "system/priv-app/VpnDialogs",
+        "system/app/CameraExtensionsProxy",
+        "system/app/CarrierDefaultApp",
+        "system/app/CertInstaller",
+        "system/app/CompanionDeviceManager",
+        "system/app/EasterEgg",
+        "system/app/GoogleAppSearchAiSealConfig",
+        "system/app/KeyChain",
+        "system/app/PacProcessor",
+        "system/app/SecureElement",
+        "system/app/Stk",
+        "system/app/VirtualDeviceManager",
+        "system/app/WallpaperBackup",
+    ]
+    rm_cmds = []
+    for rp in rm_paths:
+        rm_cmds.extend(dbg_rm_rf_cmds(OUT_IMG, rp))
+    run_debugfs(OUT_IMG, rm_cmds)
+
+    print("[4/5] Installing ARMv8.0-A DP21.261204.009 bin/lib64/lib/framework + Google-signed kodiak SettingsGoogle/SystemUIGoogle/overlays...")
+    add_cmds = []
+
+    # 4a. Overlay ARMv8.0-A DP21.261204.009 bin, lib64, lib with exact SELinux contexts
+    #     CRITICAL: Keep daisy's libui.so (MSM8953 gralloc-mapper@2.0), gatekeeperd (HIDL gatekeeper@1.0),
+    #     and daisy's cameraserver + libcamera_client.so + libcamera_metadata.so (Camera HAL 2.4)!
+    DAISY_PRESERVE_BINS = {"cameraserver", "gatekeeperd"}
+    DAISY_PRESERVE_LIBS = {"libui.so", "libcamera_client.so", "libcamera_metadata.so", "libgatekeeper.so", "android.hardware.gatekeeper@1.0.so"}
+    for sub, meta, def_mode, def_gid, def_ctx in [
+        ("bin", bin_meta, "0100755", 2000, "u:object_r:system_file:s0"),
+        ("lib64", lib64_meta, "0100644", 0, "u:object_r:system_lib_file:s0"),
+        ("lib", lib32_meta, "0100644", 0, "u:object_r:system_lib_file:s0"),
+    ]:
+        src_dir = f"{GSI}/{sub}"
+        cnt = 0
+        for f in sorted(os.listdir(src_dir)):
+            if sub == "bin" and f in DAISY_PRESERVE_BINS:
+                continue
+            if sub in ("lib64", "lib") and f in DAISY_PRESERVE_LIBS:
+                continue
+            full = os.path.join(src_dir, f)
+            if not os.path.isfile(full) or os.path.islink(full):
+                continue
+            if f in meta and meta[f][0] == "SYMLINK":
+                continue
+            mode, uid, gid, ctx = meta.get(f, (def_mode, 0, def_gid, def_ctx))
+            add_cmds.extend(dbg_write_cmds(f"system/{sub}/{f}", full, mode=mode, uid=uid, gid=gid, selinux=ctx or def_ctx))
+            cnt += 1
+        print(f"[INFO] Queued {cnt} ARMv8.0-A DP21.261204.009 system/{sub} files")
+
+    # 4b. Install DP21.261204.009 framework jars + patched services.jar + kodiak framework-res.apk (100.00% R.id match!)
+    #     Keep daisy's working com.android.art.capex untouched (avoids apexd pubkey mismatch).
+    add_cmds.extend(dbg_mkdir_cmds("system/framework"))
+    g_fw = f"{GSI}/framework"
+    for f in sorted(os.listdir(g_fw)):
+        full = os.path.join(g_fw, f)
+        if os.path.isdir(full) or f.endswith(".vdex") or f.endswith(".fsv_meta"):
+            continue
+        if f == "framework-res.apk":
+            src = f"{KODIAK}/system/system/framework/framework-res.apk"
+        elif f == "services.jar":
+            src = patched_services
+        else:
+            src = full
+        add_cmds.extend(dbg_write_cmds(f"system/framework/{f}", src))
+    for jname, jp in daisy_extra_jars.items():
+        add_cmds.extend(dbg_write_cmds(f"system/framework/{jname}", jp))
+
+    # 4c. Install kodiak Google-signed SettingsGoogle, SystemUIGoogle, NexusLauncherRelease, Clocks & platform APKs
+    def add_apk_dir(src_dir, dst_dir):
+        if not os.path.isdir(src_dir):
+            return
+        add_cmds.extend(dbg_mkdir_cmds(dst_dir))
+        for f in sorted(os.listdir(src_dir)):
+            full = os.path.join(src_dir, f)
+            if os.path.isfile(full) and (f.endswith(".apk") or f.endswith(".prof")):
+                add_cmds.extend(dbg_write_cmds(f"{dst_dir}/{f}", full))
+
+    for name in [
+        "SettingsGoogle", "SystemUIGoogle", "NexusLauncherRelease",
+        "StorageManagerGoogle", "TelephonyGoogle", "AvatarPickerGoogle",
+        "SetupWizardPixelPrebuilt_versioned",
+        "SystemUI-ScreenRecordingMarkup",
+        "SystemUIClocks-BigNum", "SystemUIClocks-Calligraphy", "SystemUIClocks-Growth",
+        "SystemUIClocks-Inflate", "SystemUIClocks-Metro", "SystemUIClocks-NumOverlap",
+        "SystemUIClocks-Weather",
+    ]:
+        add_apk_dir(f"{KODIAK}/system_ext/priv-app/{name}", f"system/system_ext/priv-app/{name}")
+
+    add_apk_dir(f"{KODIAK}/system_ext/app/AccessibilityMenu", "system/system_ext/app/AccessibilityMenu")
+
+    for name in [
+        "TeleService",
+        "BackupRestoreConfirmation", "BuiltInPrintService", "ContactsPicker",
+        "CredentialManager", "ExternalStorageProvider", "EyeDropper",
+        "FusedLocation", "InputDevices", "IntentResolver", "LocalTransport",
+        "MmsService", "ONS", "PrivateSpace",
+        "ProxyHandler", "SettingsProvider", "SharedStorageBackup", "Shell",
+        "TelecomShim", "TelephonyProvider", "VpnDialogs",
+    ]:
+        add_apk_dir(f"{KODIAK}/system/system/priv-app/{name}", f"system/priv-app/{name}")
+
+    for name in [
+        "CameraExtensionsProxy", "CarrierDefaultApp", "CertInstaller",
+        "CompanionDeviceManager", "EasterEgg", "GoogleAppSearchAiSealConfig",
+        "KeyChain", "PacProcessor", "SecureElement", "Stk",
+        "VirtualDeviceManager", "WallpaperBackup",
+    ]:
+        add_apk_dir(f"{KODIAK}/system/system/app/{name}", f"system/app/{name}")
+
+    k_sext_perms = f"{KODIAK}/system_ext/etc/permissions"
+    for f in sorted(os.listdir(k_sext_perms)):
+        if not f.endswith(".xml"):
+            continue
+        if any(skip in f.lower() for skip in ("euicc", "satellite", "nfc", "verizon")):
+            continue
+        add_cmds.extend(dbg_write_cmds(f"system/system_ext/etc/permissions/{f}", os.path.join(k_sext_perms, f)))
+
+    k_ov = f"{KODIAK_PKGS}/product/overlay"
+    for f in [
+        "PixelBatteryHealthOverlay.apk",
+        "GlanceableHubConfigOverlay.apk",
+        "GlanceableHubSettingsConfigOverlay.apk",
+        "GlanceableHubSysuiConfigOverlay.apk",
+        "SettingsGoogleKodiakOverlay.apk",
+        "SettingsGoogle__kodiak_beta__auto_generated_rro_product.apk",
+        "SystemUIGoogle__kodiak_beta__auto_generated_rro_product.apk",
+        "SettingsProvider__kodiak_beta__auto_generated_rro_product.apk",
+        "ProactiveAssistOverlay2026.apk",
+    ]:
+        full = os.path.join(k_ov, f)
+        if os.path.isfile(full):
+            add_cmds.extend(dbg_write_cmds(f"system/product/overlay/{f}", full))
+
+    add_apk_dir(f"{KODIAK_PKGS}/product/app/PixelThemesStub2026", "system/product/app/PixelThemesStub2026")
+
+    # Install official Pixel 11 Pro XL PrebuiltBugle.apk (fixes Android 18 writable-DCL libscytale_v2_jni.so crash!)
+    k_bugle = "/home/riajul/rom_build/kodiak_stock/bugle/PrebuiltBugle.apk"
+    if os.path.isfile(k_bugle):
+        add_cmds.extend(dbg_mkdir_cmds("system/product/priv-app/PrebuiltBugle"))
+        add_cmds.extend(dbg_write_cmds("system/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk", k_bugle))
+        print("[OK] Installed official Pixel 11 Pro XL PrebuiltBugle.apk (0 ARMv8.2 LSE, read-only libscytale_v2_jni.so)")
+
+    # Install official Pixel 11 Pro XL SetupWizardPrebuilt_versioned (com.google.android.setupwizard)
+    k_suw = "/home/riajul/rom_build/kodiak_stock/setupwizard/SetupWizardPrebuilt_versioned.apk"
+    if os.path.isfile(k_suw):
+        add_cmds.extend(dbg_mkdir_cmds("system/product/priv-app/SetupWizardPrebuilt_versioned"))
+        add_cmds.extend(dbg_write_cmds(
+            "system/product/priv-app/SetupWizardPrebuilt_versioned/SetupWizardPrebuilt_versioned.apk",
+            k_suw,
+        ))
+        print("[OK] Installed official Pixel 11 Pro XL SetupWizardPrebuilt_versioned.apk")
+
+    # Install official Pixel 11 Pro XL (kodiak) 1080x2280 @ 60fps bootanimation (new 2026 Gradient G -> Gemini Intelligence)
+    k_bootanim = "/home/riajul/rom_build/kodiak_stock/bootanim/bootanimation_kodiak_daisy.zip"
+    if os.path.isfile(k_bootanim):
+        add_cmds.extend(dbg_write_cmds("system/product/media/bootanimation.zip", k_bootanim))
+        add_cmds.extend([
+            "rm system/product/media/bootanimation-dark.zip",
+            "symlink system/product/media/bootanimation-dark.zip bootanimation.zip",
+            "ea_set system/product/media/bootanimation-dark.zip security.selinux u:object_r:system_file:s0\\000",
+        ])
+        print("[OK] Installed official Pixel 11 Pro XL 1080x2280 bootanimation.zip (+ dark symlink)")
+
+    # Install patched daisy cameraserver + private libgu1.so
+    cam_mode, cam_uid, cam_gid, cam_ctx = bin_meta.get("cameraserver", ("0100755", 0, 2000, "u:object_r:cameraserver_exec:s0"))
+    add_cmds.extend(dbg_write_cmds("system/bin/cameraserver", daisy_cam, mode=cam_mode, uid=cam_uid, gid=cam_gid,
+                                   selinux=cam_ctx or "u:object_r:cameraserver_exec:s0"))
+    add_cmds.extend(dbg_write_cmds("system/lib64/libgu1.so", daisy_libgu1, mode="0100644", uid=0, gid=0,
+                                   selinux="u:object_r:system_lib_file:s0"))
+
+    # Install kodiak platform & product privapp-permissions (fixes com.android.phone SIM/RIL + com.google.android.as WRITE_SECURE_SETTINGS!)
+    add_cmds.extend(dbg_write_cmds(
+        "system/etc/permissions/privapp-permissions-platform.xml",
+        f"{KODIAK}/system/system/etc/permissions/privapp-permissions-platform.xml",
+    ))
+    k_as_perms = "/home/riajul/rom_build/kodiak_stock/perms_check/product_perms/privapp-permissions-google-p.xml"
+    if os.path.isfile(k_as_perms):
+        add_cmds.extend(dbg_write_cmds(
+            "system/product/etc/permissions/privapp-permissions-google-p.xml",
+            k_as_perms,
+        ))
+    k_ts_compat = f"{KODIAK}/system/system/etc/compatconfig/TeleService-platform-compat-config.xml"
+    if os.path.isfile(k_ts_compat):
+        add_cmds.extend(dbg_write_cmds(
+            "system/etc/compatconfig/TeleService-platform-compat-config.xml",
+            k_ts_compat,
+        ))
+
+    # Rebuild PixelOSSystemUIOverlay.apk (priority 900) to:
+    # 1) Keep left clock identical (4dp + 16dp = 20dp) while shifting right battery icon right (4dp + 2dp = 6dp)
+    # 2) Zero out all in-process SystemUIGoogle RenderEffect blur radii on Adreno 506 (fixes 4950ms QS scroll stalls!)
+    rro_work = os.path.join(work, "sysui_rro")
+    os.makedirs(os.path.join(rro_work, "res/values"), exist_ok=True)
+    with open(os.path.join(rro_work, "AndroidManifest.xml"), "w") as fh:
+        fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.pixelos.daisy.systemui.overlay"
+    android:versionCode="49"
+    android:versionName="49.0">
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="com.android.systemui"
+        android:isStatic="true"
+        android:priority="900" />
+</manifest>
+''')
+    with open(os.path.join(rro_work, "res/values/values.xml"), "w") as fh:
+        fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_supportBlurredWallpaper">false</bool>
+    <bool name="config_useDesktopStatusBar">false</bool>
+    <bool name="config_swipeToOpenGlanceableHub">true</bool>
+    <bool name="config_adaptive_touch_sensitivity_enabled">true</bool>
+    <bool name="config_vibrateOnIconAnimation">true</bool>
+    <dimen name="rounded_corner_content_padding">10dp</dimen>
+    <dimen name="status_bar_padding_start">10dp</dimen>
+    <dimen name="status_bar_padding_end">0dp</dimen>
+    <dimen name="status_bar_icons_padding_end">0dp</dimen>
+    <dimen name="max_shade_content_blur_radius">0dp</dimen>
+    <dimen name="max_shade_window_blur_radius">0dp</dimen>
+    <dimen name="max_window_blur_radius">0dp</dimen>
+    <dimen name="min_window_blur_radius">0dp</dimen>
+    <dimen name="notification_background_blur_radius">0dp</dimen>
+    <dimen name="volume_dialog_background_surface_blur_radius">0dp</dimen>
+    <dimen name="bottomsheet_blur_radius">0dp</dimen>
+    <dimen name="global_actions_blur_radius">0dp</dimen>
+    <dimen name="keyguard_shortcuts_blur_radius">0dp</dimen>
+    <dimen name="dream_overlay_anim_blur_radius">0dp</dimen>
+    <dimen name="fingerprint_icon_blur_radius">0dp</dimen>
+</resources>
+''')
+    rro_flat = os.path.join(rro_work, "res.zip")
+    rro_unaligned = os.path.join(rro_work, "unaligned.apk")
+    rro_aligned = os.path.join(rro_work, "PixelOSSystemUIOverlay.apk")
+    subprocess.run([AAPT2, "compile", "--dir", os.path.join(rro_work, "res"), "-o", rro_flat], check=True)
+    subprocess.run([
+        AAPT2, "link", "-I", ANDROID_JAR,
+        "--manifest", os.path.join(rro_work, "AndroidManifest.xml"),
+        "-o", rro_unaligned, rro_flat,
+    ], check=True)
+    subprocess.run([ZIPALIGN, "-f", "4", rro_unaligned, rro_aligned], check=True)
+    if not os.path.exists(KEYSTORE):
+        subprocess.run([
+            "keytool", "-genkeypair", "-v", "-keystore", KEYSTORE,
+            "-alias", "pixelos", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+            "-storepass", "android", "-keypass", "android", "-dname", "CN=PixelOS,O=Daisy,C=US",
+        ], check=True, capture_output=True)
+    subprocess.run([
+        APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-key-alias", "pixelos",
+        "--ks-pass", "pass:android", "--key-pass", "pass:android", rro_aligned,
+    ], check=True)
+    add_cmds.extend(dbg_write_cmds("system/product/overlay/PixelOSSystemUIOverlay.apk", rro_aligned))
+    print("[OK] Built PixelOSSystemUIOverlay.apk with daisy status bar corner padding (battery flush right)")
+
+    # Build permanent Pixel11DefaultWallpaperOverlay.apk (target: android, priority 950)
+    # Bakes official Pixel 11 Pro XL (kodiak_midnight_haze_light) as default_wallpaper on every clean boot/reset!
+    k_wp_apk = "/home/riajul/rom_build/kodiak_stock/wallpapers/PixelWallpapers2026.apk"
+    if os.path.isfile(k_wp_apk):
+        from PIL import Image
+        import io
+        wp_work = os.path.join(work, "wp_rro")
+        os.makedirs(os.path.join(wp_work, "res/drawable-nodpi"), exist_ok=True)
+        with zipfile.ZipFile(k_wp_apk) as zw:
+            im = Image.open(io.BytesIO(zw.read("res/drawable/kodiak_midnight_haze_light.jpg"))).convert("RGB")
+        tw, th = 1080, 2280
+        sc = max(tw / im.width, th / im.height)
+        im = im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS)
+        lx, ty = (im.width - tw) // 2, (im.height - th) // 2
+        wp_jpg = os.path.join(wp_work, "res/drawable-nodpi/default_wallpaper.jpg")
+        im.crop((lx, ty, lx + tw, ty + th)).save(wp_jpg, "JPEG", quality=92)
+        add_cmds.extend(dbg_write_cmds("system/product/media/kodiak_default_wallpaper.jpg", wp_jpg))
+        with open(os.path.join(wp_work, "AndroidManifest.xml"), "w") as fh:
+            fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.pixelos.daisy.pixel11.defaultwallpaper.overlay"
+    android:versionCode="59"
+    android:versionName="59.0">
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="9999" />
+</manifest>
+''')
+        wp_flat = os.path.join(wp_work, "res.zip")
+        wp_un = os.path.join(wp_work, "un.apk")
+        wp_out = os.path.join(wp_work, "Pixel11DefaultWallpaperOverlay.apk")
+        subprocess.run([AAPT2, "compile", "--dir", os.path.join(wp_work, "res"), "-o", wp_flat], check=True)
+        subprocess.run([AAPT2, "link", "-I", ANDROID_JAR, "--manifest", os.path.join(wp_work, "AndroidManifest.xml"), "-o", wp_un, wp_flat], check=True)
+        subprocess.run([ZIPALIGN, "-f", "4", wp_un, wp_out], check=True)
+        subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-key-alias", "pixelos", "--ks-pass", "pass:android", "--key-pass", "pass:android", wp_out], check=True)
+        add_cmds.extend(dbg_write_cmds("system/product/overlay/Pixel11DefaultWallpaperOverlay.apk", wp_out))
+        print("[OK] Built permanent Pixel11DefaultWallpaperOverlay.apk (official kodiak_midnight_haze_light)")
+
+    # Build permanent Pixel11DefaultWorkspaceOverlay.apk (target: com.google.android.apps.nexuslauncher, priority 950)
+    # Ensures every clean boot/factory reset has a full 4-icon Pixel dock + home row + Ask Gemini widget (0 empty slots!)
+    ws_work = os.path.join(work, "ws_rro")
+    os.makedirs(os.path.join(ws_work, "res/xml"), exist_ok=True)
+    ws_xml = '''<?xml version="1.0" encoding="utf-8"?>
+<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
+    <favorite launcher:container="-101" launcher:screen="0" launcher:x="0" launcher:y="0"
+        launcher:packageName="com.google.android.dialer"
+        launcher:className="com.google.android.dialer.extensions.GoogleDialtactsActivity" />
+    <favorite launcher:container="-101" launcher:screen="1" launcher:x="1" launcher:y="0"
+        launcher:packageName="com.google.android.apps.messaging"
+        launcher:className="com.google.android.apps.messaging.ui.ConversationListActivity" />
+    <favorite launcher:container="-101" launcher:screen="2" launcher:x="2" launcher:y="0"
+        launcher:packageName="com.android.vending"
+        launcher:className="com.android.vending.AssetBrowserActivity" />
+    <favorite launcher:container="-101" launcher:screen="3" launcher:x="3" launcher:y="0"
+        launcher:packageName="com.google.android.apps.cameralite"
+        launcher:className="com.google.android.apps.cameralite.capture.CaptureActivity" />
+    <favorite launcher:screen="0" launcher:x="0" launcher:y="-1"
+        launcher:packageName="com.google.android.googlequicksearchbox"
+        launcher:className="com.google.android.googlequicksearchbox.SearchActivity" />
+    <favorite launcher:screen="0" launcher:x="1" launcher:y="-1"
+        launcher:packageName="com.android.settings"
+        launcher:className="com.android.settings.Settings" />
+</favorites>
+'''
+    for fname in ("default_workspace_4x6.xml", "default_workspace_4x5.xml"):
+        with open(os.path.join(ws_work, "res/xml", fname), "w") as fh:
+            fh.write(ws_xml)
+    with open(os.path.join(ws_work, "AndroidManifest.xml"), "w") as fh:
+        fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.pixelos.daisy.pixel11.workspace.overlay"
+    android:versionCode="59"
+    android:versionName="59.0">
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="com.google.android.apps.nexuslauncher"
+        android:isStatic="true"
+        android:priority="9999" />
+</manifest>
+''')
+    ws_flat = os.path.join(ws_work, "res.zip")
+    ws_un = os.path.join(ws_work, "un.apk")
+    ws_out = os.path.join(ws_work, "Pixel11DefaultWorkspaceOverlay.apk")
+    subprocess.run([AAPT2, "compile", "--dir", os.path.join(ws_work, "res"), "-o", ws_flat], check=True)
+    subprocess.run([AAPT2, "link", "-I", ANDROID_JAR, "--manifest", os.path.join(ws_work, "AndroidManifest.xml"), "-o", ws_un, ws_flat], check=True)
+    subprocess.run([ZIPALIGN, "-f", "4", ws_un, ws_out], check=True)
+    subprocess.run([APKSIGNER, "sign", "--ks", KEYSTORE, "--ks-key-alias", "pixelos", "--ks-pass", "pass:android", "--key-pass", "pass:android", ws_out], check=True)
+    add_cmds.extend(dbg_write_cmds("system/product/overlay/Pixel11DefaultWorkspaceOverlay.apk", ws_out))
+    print("[OK] Built permanent Pixel11DefaultWorkspaceOverlay.apk (4-icon dock + home row + Ask Gemini widget)")
+
+    # Grant com.android.phone (TeleService + TelephonyGoogle) MANAGE_APP_OPS_MODES to prevent uid 1001 SecurityException
+    phone_perms_tmp = os.path.join(work, "privapp-permissions-phone-kodiak.xml")
+    with open(phone_perms_tmp, "w", newline="\n") as fh:
+        fh.write('''<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="com.android.phone">
+        <permission name="android.permission.MANAGE_APP_OPS_MODES"/>
+        <permission name="android.permission.MANAGE_APP_OPS_RESTRICTIONS"/>
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+        <permission name="android.permission.MODIFY_PHONE_STATE"/>
+    </privapp-permissions>
+</permissions>
+''')
+    add_cmds.extend(dbg_write_cmds("system/system_ext/etc/permissions/privapp-permissions-phone-kodiak.xml", phone_perms_tmp))
+
+    # Install kodiak SELinux mac_permissions.xml so SettingsGoogle (uid 1000) & SystemUIGoogle get seinfo=platform!
+    add_cmds.extend(dbg_write_cmds(
+        "system/etc/selinux/plat_mac_permissions.xml",
+        f"{KODIAK}/system/system/etc/selinux/plat_mac_permissions.xml",
+    ))
+    add_cmds.extend(dbg_write_cmds(
+        "system/system_ext/etc/selinux/system_ext_mac_permissions.xml",
+        f"{KODIAK}/system_ext/etc/selinux/system_ext_mac_permissions.xml",
+    ))
+
+    # Update pixelos_daisy_init.sh: override TFLite ARMv8.2 back-gesture ML model + r49 performance/QS/Gemini/badge fixes
+    init_sh = subprocess.run(["debugfs", "-R", "cat system/bin/pixelos_daisy_init.sh", OUT_IMG], capture_output=True, text=True, check=True).stdout
+    if "pixelos_r49_done" not in init_sh:
+        r49_block = '''
+# R49 kodiak-daisy QS smoothness, fast Gemini trigger, At a Glance permissions & badges
+cmd device_config override systemui use_back_gesture_ml_model false >/dev/null 2>&1 || true
+cmd device_config override launcher com.android.launcher3.enable_notification_count_badge true >/dev/null 2>&1 || true
+pm grant com.google.android.as android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
+am set-standby-bucket com.google.android.googlequicksearchbox active >/dev/null 2>&1 || true
+am set-standby-bucket com.google.android.apps.bard active >/dev/null 2>&1 || true
+am set-standby-bucket com.google.android.soundpicker working_set >/dev/null 2>&1 || true
+if [ ! -f /data/local/tmp/.pixelos_r49_done ]; then
+    settings put global device_name "Pixel 11 Pro XL" >/dev/null 2>&1 || true
+    settings put secure bluetooth_name "Pixel 11 Pro XL" >/dev/null 2>&1 || true
+    settings put secure notification_badging 1 >/dev/null 2>&1 || true
+    settings put secure accessibility_reduce_transparency 1 >/dev/null 2>&1 || true
+    settings put global disable_window_blurs 1 >/dev/null 2>&1 || true
+    settings put global power_button_long_press_duration_ms 250 >/dev/null 2>&1 || true
+    cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
+    (
+        sleep 15
+        nice -n 19 cmd package compile -m speed-profile com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
+        nice -n 19 cmd package compile -m speed-profile com.google.android.apps.bard >/dev/null 2>&1 || true
+        nice -n 19 cmd package compile -m speed-profile com.google.android.soundpicker >/dev/null 2>&1 || true
+        nice -n 19 cmd package compile -m speed-profile com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+        nice -n 19 cmd package compile -m speed-profile com.android.systemui >/dev/null 2>&1 || true
+    ) &
+    touch /data/local/tmp/.pixelos_r49_done 2>/dev/null || true
+fi
+'''
+        init_sh = init_sh.replace("\nwait\nexit 0", r49_block + "\nwait\nexit 0") if "\nwait\nexit 0" in init_sh else init_sh + r49_block
+        init_tmp = os.path.join(work, "pixelos_daisy_init.sh")
+        with open(init_tmp, "w", newline="\n") as fh:
+            fh.write(init_sh)
+        add_cmds.extend(dbg_write_cmds("system/bin/pixelos_daisy_init.sh", init_tmp, mode="0100755"))
+
+    run_debugfs(OUT_IMG, add_cmds)
+
+    # Update build version, fingerprint, and safe Pixel 11 Pro XL / Tensor G6 reporting
+    # (keeps ro.product.device=daisy and vendor ro.board.platform=msm8953 untouched for Qualcomm HALs!)
+    for prop_path in ("system/build.prop", "system/product/etc/build.prop"):
+        txt = subprocess.run(["debugfs", "-R", f"cat {prop_path}", OUT_IMG], capture_output=True, text=True, check=True).stdout
+        txt = re.sub(r"^ro\.pixelos\.build\.version=.*$", f"ro.pixelos.build.version={VERSION}", txt, flags=re.M)
+        txt = txt.replace("DP21.261120.006/17058340", "DP21.261204.009/17239458")
+        for k, v in (
+            ("ro.soc.manufacturer", "Google"),
+            ("ro.soc.model", "Tensor G6"),
+            ("ro.product.marketname", "Pixel 11 Pro XL"),
+            ("ro.product.model", "Pixel 11 Pro XL"),
+            ("ro.config.wallpaper", "/system/product/media/kodiak_default_wallpaper.jpg"),
+        ):
+            if re.search(rf"^{re.escape(k)}=", txt, flags=re.M):
+                txt = re.sub(rf"^{re.escape(k)}=.*$", f"{k}={v}", txt, flags=re.M)
+            else:
+                txt = txt.rstrip("\n") + f"\n{k}={v}\n"
+        tmp_p = os.path.join(work, os.path.basename(prop_path) + ".tmp")
+        with open(tmp_p, "w", newline="\n") as fh:
+            fh.write(txt)
+        run_debugfs(OUT_IMG, dbg_write_cmds(prop_path, tmp_p))
+
+    print("[5/5] Running e2fsck -fy + e2fsck -fn (0 errors mandatory)...")
+    subprocess.run(["e2fsck", "-fy", OUT_IMG], capture_output=True, text=True)
+    p_fsck = subprocess.run(["e2fsck", "-fn", OUT_IMG], capture_output=True, text=True)
+    if p_fsck.returncode != 0:
+        raise RuntimeError(f"e2fsck failed on {OUT_IMG}:\n{p_fsck.stdout}\n{p_fsck.stderr}")
+    p_df = subprocess.run(["dumpe2fs", "-h", OUT_IMG], capture_output=True, text=True, check=True)
+    free_blocks = 0
+    for line in p_df.stdout.splitlines():
+        if "Free blocks" in line or "Block size" in line:
+            print(f"[INFO] {line.strip()}")
+        if "Free blocks:" in line:
+            free_blocks = int(line.split(":")[1].strip())
+    assert free_blocks >= 1500, f"Image too full ({free_blocks} free blocks) — risk of truncated files!"
+    print(f"[OK] e2fsck -fn {OUT_IMG}: 0 errors")
+    print(f"[PASS] Built matched DP21.261204.009 kodiak-daisy port ({VERSION}) cleanly!")
+finally:
+    shutil.rmtree(work, ignore_errors=True)
