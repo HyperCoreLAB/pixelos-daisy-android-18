@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r75)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r76)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0

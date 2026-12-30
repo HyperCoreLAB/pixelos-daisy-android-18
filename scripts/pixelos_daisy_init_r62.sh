@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r75)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r76)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r75.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r76.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r75"
+log_msg "start uid=$(id -u) r76"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -411,5 +411,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r75 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r76 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r75"
+VERSION = "18.0-20261229-kodiak-r76"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -436,6 +436,19 @@ def patch_gsi_services_jar(src_jar, dst_jar):
     throw v3
 .end method
 """)
+
+        # 4. TransitionController.finishTransition null-guard (prevents SystemUI wmshell.main NPE when stale finish arrives after KgWatchdog)
+        tc_path = os.path.join(dec_dir, "smali_classes4", "com", "android", "server", "wm", "TransitionController.smali")
+        tc_txt = open(tc_path, "r", encoding="utf-8").read()
+        tc_sig = ".method finishTransition(Lcom/android/server/wm/ActionChain;)V"
+        tc_idx = tc_txt.find(tc_sig)
+        assert tc_idx != -1, "TransitionController.finishTransition not found"
+        tc_anchor = "invoke-virtual {p1}, Lcom/android/server/wm/ActionChain;->getTransition()Lcom/android/server/wm/Transition;\n\n    move-result-object v0"
+        tc_pos = tc_txt.find(tc_anchor, tc_idx)
+        assert tc_pos != -1 and tc_pos - tc_idx < 400, "TransitionController getTransition anchor not found"
+        tc_insert = tc_anchor + "\n\n    if-nez v0, :cond_kg_nonnull\n\n    return-void\n\n    :cond_kg_nonnull"
+        tc_txt = tc_txt[:tc_pos] + tc_insert + tc_txt[tc_pos + len(tc_anchor):]
+        open(tc_path, "w", encoding="utf-8").write(tc_txt)
 
         subprocess.run(["java", "-jar", APKTOOL_JAR, "b", "-o", rebuilt_jar, dec_dir], check=True)
         with zipfile.ZipFile(rebuilt_jar, "r") as zr:
