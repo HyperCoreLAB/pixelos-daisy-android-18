@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r89)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r90)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r89.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r90.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r89"
+log_msg "start uid=$(id -u) r90"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -106,9 +106,9 @@ run_log device_config override accessibility com.android.systemui.floating_menu_
 run_log device_config override notifications com.android.systemui.lockscreen_stack_height_layout_fix true
 run_log device_config override notifications com.android.systemui.notif_focusable_with_qs_open true
 
-# 3. 20-app smooth multitasking profile: 20 cached processes backed by 2.56GB 3.66:1 lz4 ZRAM + dex2oat-Xmx=256m cap
-run_log device_config put activity_manager max_cached_processes 20
-run_log device_config put activity_manager max_empty_time_millis 1800000
+# 3. Snappy high-RAM + heavy-app profile: 12 cached processes + 2.56GB lz4 ZRAM + dex2oat-Xmx=256m cap
+run_log device_config put activity_manager max_cached_processes 12
+run_log device_config put activity_manager max_empty_time_millis 600000
 run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
 run_log device_config put activity_manager max_phantom_processes 32
 run_log device_config put jobscheduler fc_applied_min_delay_ms 60000
@@ -402,5 +402,5 @@ for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube c
 done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r89 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r90 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
