@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r78"
+VERSION = "18.0-20261229-kodiak-r79"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -509,87 +509,23 @@ try:
     run_debugfs(OUT_IMG, dbg_write_cmds("system/lib64/libu2.so", libu2_tmp, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_lib_file:s0"))
     print("[OK] Patched libu2.so Gralloc2 valid usage mask (allows 0x2000 for MSM8953 HW video decoders)")
 
-    # Disable read-only aconfig flag com.android.systemui.move_keyguard_going_away in system/etc/aconfig/
-    # Eliminates WindowManagerLsVis vs KeyguardViewMediator 2ms race that deadlocked unlock after long idle (31.5s hang).
-    ac_dir = os.path.join(work, "aconfig")
-    os.makedirs(ac_dir, exist_ok=True)
-    for fn in ("package.map", "flag.map", "flag.val"):
-        subprocess.run(["debugfs", "-R", f'dump system/etc/aconfig/{fn} "{ac_dir}/{fn}"', OUT_IMG], check=True, capture_output=True)
-    subprocess.run(["debugfs", "-R", f'dump system/etc/aconfig_flags.pb "{ac_dir}/aconfig_flags.pb"', OUT_IMG], check=True, capture_output=True)
-    def _ac_hdr(b):
-        ver, slen = struct.unpack("<II", b[0:8])
-        pos = 8 + slen + 1
-        fsize, nitems = struct.unpack("<II", b[pos:pos+8]); pos += 8
-        return ver, nitems, pos
-    pm = open(f"{ac_dir}/package.map", "rb").read()
-    fm = open(f"{ac_dir}/flag.map", "rb").read()
-    fv = bytearray(open(f"{ac_dir}/flag.val", "rb").read())
-    pver, pnitems, ppos = _ac_hdr(pm)
-    _, pos = struct.unpack("<II", pm[ppos:ppos+8])
-    pkg_id = bool_start = None
-    for _ in range(pnitems):
-        slen = struct.unpack("<I", pm[pos:pos+4])[0]; pos += 4
-        name = pm[pos:pos+slen].decode(); pos += slen
-        pid = struct.unpack("<I", pm[pos:pos+4])[0]; pos += 4
-        if pver >= 2: pos += 8
-        bstart, _ = struct.unpack("<Ii", pm[pos:pos+8]); pos += 8
-        if name == "com.android.systemui":
-            pkg_id, bool_start = pid, bstart; break
-    assert pkg_id is not None, "com.android.systemui not found in aconfig package.map"
-    _, fnitems, fpos = _ac_hdr(fm)
-    _, pos = struct.unpack("<II", fm[fpos:fpos+8])
-    _, _, vpos = _ac_hdr(fv)
-    ac_off = None
-    for _ in range(fnitems):
-        pid = struct.unpack("<I", fm[pos:pos+4])[0]; pos += 4
-        slen = struct.unpack("<I", fm[pos:pos+4])[0]; pos += 4
-        fname = fm[pos:pos+slen].decode(); pos += slen
-        _, fidx, _ = struct.unpack("<HHi", fm[pos:pos+8]); pos += 8
-        if pid == pkg_id and fname == "move_keyguard_going_away":
-            ac_off = vpos + bool_start + fidx; break
-    assert ac_off is not None and fv[ac_off] == 1, f"Unexpected move_keyguard_going_away state: off={ac_off}"
-    fv[ac_off] = 0
-    open(f"{ac_dir}/flag.val.patched", "wb").write(fv)
-    def _rvar(d, i):
-        v = s = 0
-        while True:
-            b = d[i]; i += 1; v |= (b & 0x7f) << s
-            if not (b & 0x80): return v, i
-            s += 7
-    def _evar(v):
-        o = bytearray()
-        while True:
-            b = v & 0x7f; v >>= 7
-            o.append(b | (0x80 if v else 0))
-            if not v: return bytes(o)
-    pb = open(f"{ac_dir}/aconfig_flags.pb", "rb").read()
-    pb_out = bytearray(); i = 0; pb_flipped = 0
-    while i < len(pb):
-        tag, i = _rvar(pb, i); ln, i = _rvar(pb, i)
-        fb = bytearray(pb[i:i+ln]); i += ln
-        j = 0; fpkg = fname = ""; st_pos = None
-        while j < len(fb):
-            ftag, j = _rvar(fb, j); ffn, fwt = ftag >> 3, ftag & 7
-            if fwt == 0:
-                vp = j; val, j = _rvar(fb, j)
-                if ffn == 6: st_pos = (vp, val)
-            elif fwt == 2:
-                fln, j = _rvar(fb, j); fval = fb[j:j+fln]; j += fln
-                if ffn == 1: fpkg = fval.decode()
-                elif ffn == 2: fname = fval.decode()
-            elif fwt == 1: j += 8
-            elif fwt == 5: j += 4
-        if fpkg == "com.android.systemui" and fname == "move_keyguard_going_away":
-            assert st_pos is not None and st_pos[1] == 1
-            fb[st_pos[0]] = 2  # DISABLED
-            pb_flipped += 1
-        pb_out += _evar(tag) + _evar(len(fb)) + fb
-    assert pb_flipped == 1, f"Expected 1 PB flip for move_keyguard_going_away, got {pb_flipped}"
-    open(f"{ac_dir}/aconfig_flags.pb.patched", "wb").write(pb_out)
-    run_debugfs(OUT_IMG,
-        dbg_write_cmds("system/etc/aconfig/flag.val", f"{ac_dir}/flag.val.patched", mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0") +
-        dbg_write_cmds("system/etc/aconfig_flags.pb", f"{ac_dir}/aconfig_flags.pb.patched", mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"))
-    print(f"[OK] Disabled read-only aconfig com.android.systemui.move_keyguard_going_away (flag.val @ 0x{ac_off:x} + aconfig_flags.pb)")
+    # Install matched DP21.261204.009 kodiak aconfig storage for /system and /system_ext
+    # Fixes ERROR_FILE_FINGERPRINT_MISMATCH for com.android.launcher3 (enables NotificationBadgeStyle.NUMBER!),
+    # com.android.settings.flags, android.os, android.view.flags, and com.android.graphics.libgui.flags.
+    ac_cmds = []
+    for src_base, dst_base in (
+        (f"{KODIAK}/system/system/etc", "system/etc"),
+        (f"{KODIAK}/system_ext/etc", "system/system_ext/etc"),
+    ):
+        for fn in ("flag.info", "flag.map", "flag.val", "package.map"):
+            sf = f"{src_base}/aconfig/{fn}"
+            if os.path.isfile(sf):
+                ac_cmds.extend(dbg_write_cmds(f"{dst_base}/aconfig/{fn}", sf, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"))
+        pb_src = f"{src_base}/aconfig_flags.pb"
+        if os.path.isfile(pb_src):
+            ac_cmds.extend(dbg_write_cmds(f"{dst_base}/aconfig_flags.pb", pb_src, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"))
+    run_debugfs(OUT_IMG, ac_cmds)
+    print("[OK] Installed matched DP21.261204.009 kodiak system & system_ext aconfig storage (fixes Launcher3 number badges & flag fingerprints)")
 
     # Preserve daisy's Camera HAL 2.4 cameraserver + private libgu1.so copy of daisy libgui.so
     # so cameraserver links DisplayEventReceiver::getLatestVsyncEventData while rest of OS uses DP21.261204.009 libgui.so!
