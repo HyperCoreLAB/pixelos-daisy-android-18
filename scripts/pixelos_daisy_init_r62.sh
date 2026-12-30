@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r81)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r82)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r81.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r82.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r81"
+log_msg "start uid=$(id -u) r82"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -381,36 +381,17 @@ for perm in android.permission.READ_CALENDAR android.permission.ACCESS_COARSE_LO
     pm grant com.google.android.googlequicksearchbox "$perm" >/dev/null 2>&1 || true
 done
 
-# Always ensure SystemUI, NexusLauncher, Gboard, Gemini, Google App, YouTube & Chrome stay AOT speed-compiled
-(
-    sleep 12
-    for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome; do
-        if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
-            nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
-        fi
-    done
-) &
+# Trigger init (u:r:init:s0) to set GPU default_pwrlevel=3 (510 MHz) after vendor.post_boot.parsed=1
+setprop debug.pixelos.gpu_tuned 1 >/dev/null 2>&1 || true
 
-# 8. Single merged marker-guarded background AOT job (non-blocking — oneshot exits cleanly)
-AOT_MARKER="/data/local/tmp/.pixelos_r62_aot_done"
-if [ ! -f "$AOT_MARKER" ]; then
-    (
-        sleep 15
-        for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.as; do
-            if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
-                nice -n 19 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
-            fi
-        done
-        for ppkg in com.google.android.googlequicksearchbox com.google.android.apps.bard com.google.android.apps.wallpaper com.google.android.apps.messaging com.google.android.inputmethod.latin com.google.android.dialer com.android.vending com.google.android.gms com.android.settings com.google.android.soundpicker com.google.android.apps.nbu.files; do
-            if pm path "$ppkg" >/dev/null 2>&1; then
-                nice -n 19 cmd package compile -m speed-profile "$ppkg" >/dev/null 2>&1 || true
-            fi
-        done
-        touch "$AOT_MARKER" 2>/dev/null || true
-        log -t pixelos_daisy_init "r62 AOT compile complete"
-    ) &
-fi
+# Ensure SystemUI, NexusLauncher, Gboard, Gemini, Google App, YouTube & Chrome stay AOT speed-compiled
+# Runs inline (not killed by oneshot cgroup exit); skips any package already at status=speed
+for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome; do
+    if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
+        nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
+    fi
+done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r81 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r82 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
