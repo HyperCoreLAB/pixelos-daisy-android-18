@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r82"
+VERSION = "18.0-20261229-kodiak-r84"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -340,6 +340,23 @@ def patch_gsi_services_jar(src_jar, dst_jar):
         ce_txt = ce_txt[:ce_pos] + ce_insert + ce_txt[ce_pos + len(ce_anchor):] + ce_helper
         open(ce_path, "w", encoding="utf-8").write(ce_txt)
 
+        # 2b. PackageAbiHelperImpl.smali (allow 64-bit-only multiArch Pixel 11 Pro XL apps like WebViewGoogle.apk on 64+32-bit daisy)
+        abi_path = os.path.join(dec_dir, "smali_classes3", "com", "android", "server", "pm", "PackageAbiHelperImpl.smali")
+        abi_txt = open(abi_path, "r", encoding="utf-8").read()
+        abi_target = (
+            "    :cond_0\n"
+            "    if-eqz p2, :cond_1\n\n"
+            "    if-ne p1, v1, :cond_1\n\n"
+            "    const/16 p0, -0x83\n\n"
+            "    .line 143\n"
+            "    const-string/jumbo p1, \"The multiArch app\\'s native libs don\\'t support all the natively supported ABIs of the device.\"\n\n"
+            "    invoke-static {p0, p1}, Lcom/android/server/pm/MovePackageHelper$$0;->m(ILjava/lang/String;)V\n\n"
+            "    :cond_1"
+        )
+        assert abi_target in abi_txt, "PackageAbiHelperImpl multiArch check not found"
+        abi_txt = abi_txt.replace(abi_target, "    :cond_0\n    :cond_1", 1)
+        open(abi_path, "w", encoding="utf-8").write(abi_txt)
+
         # 3. Transition.smali + Transition$KgWatchdog.smali (1.2s failsafe watchdog for KEYGUARD_GOING_AWAY 0x100)
         # Breaks Android 18 WindowManagerLsVis vs KeyguardViewMediator race deadlock permanently (no 7s/31s blank lock hang!).
         tr_path = os.path.join(dec_dir, "smali_classes4", "com", "android", "server", "wm", "Transition.smali")
@@ -620,6 +637,7 @@ try:
         "system/product/priv-app/AgentUnderstanderPrebuilt",
         "system/product/priv-app/PrebuiltGmsCore/m/independent",
         "system/product/app/WebViewGoogle",
+        "system/product/app/WebViewGoogle-Stub",
         "system/product/app/Chrome",
         "system/product/app/Chrome-Stub",
         "system/product/app/LatinImeGoogle",
@@ -821,12 +839,11 @@ try:
         add_cmds.extend(dbg_write_cmds(f"system/product/priv-app/{pdir}/{papk}", f"{p11_dir}/{papk}"))
     for adir, afile in (
         ("LatinIMEGooglePrebuilt", "LatinIMEGooglePrebuilt.apk"),
-        ("WebViewGoogle", "WebViewGoogle.apk.gz"),
-        ("WebViewGoogle-Stub", "WebViewGoogle-Stub.apk"),
+        ("WebViewGoogle", "WebViewGoogle.apk"),
     ):
         add_cmds.extend(dbg_mkdir_cmds(f"system/product/app/{adir}"))
         add_cmds.extend(dbg_write_cmds(f"system/product/app/{adir}/{afile}", f"{p11_dir}/{afile}"))
-    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6 & WebView.gz (Chrome not preinstalled — install from Play Store)")
+    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6 & uncompressed WebViewGoogle.apk (179MB, ARMv8.0-safe)")
 
     # Chrome & PrebuiltBugle are not preinstalled (install cleanly from Play Store; services.jar NativeOnly fix stays permanent).
 
