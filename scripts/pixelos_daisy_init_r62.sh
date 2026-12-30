@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r80)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r81)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r80.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r81.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r80"
+log_msg "start uid=$(id -u) r81"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -106,8 +106,8 @@ run_log device_config override accessibility com.android.systemui.floating_menu_
 run_log device_config override notifications com.android.systemui.lockscreen_stack_height_layout_fix true
 run_log device_config override notifications com.android.systemui.notif_focusable_with_qs_open true
 
-# 3. Multitasking (balanced 12 cached processes for 4GB RAM), memory & ART startup cache
-run_log device_config put activity_manager max_cached_processes 12
+# 3. Multitasking (balanced 16 cached processes: stops empty #7 app kills while keeping RAM healthy), memory & ART startup cache
+run_log device_config put activity_manager max_cached_processes 16
 run_log device_config put activity_manager max_empty_time_millis 600000
 run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
 run_log device_config put activity_manager max_phantom_processes 32
@@ -381,10 +381,10 @@ for perm in android.permission.READ_CALENDAR android.permission.ACCESS_COARSE_LO
     pm grant com.google.android.googlequicksearchbox "$perm" >/dev/null 2>&1 || true
 done
 
-# Always ensure SystemUI, NexusLauncher, Gboard & YouTube stay AOT speed-compiled
+# Always ensure SystemUI, NexusLauncher, Gboard, Gemini, Google App, YouTube & Chrome stay AOT speed-compiled
 (
     sleep 12
-    for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.youtube; do
+    for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome; do
         if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
             nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
         fi
@@ -412,5 +412,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r80 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r81 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

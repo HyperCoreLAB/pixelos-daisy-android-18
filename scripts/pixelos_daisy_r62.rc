@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r80)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r81)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
@@ -53,10 +53,15 @@ on property:sys.boot_completed=1
     write /proc/sys/net/ipv4/tcp_fastopen 3
     write /proc/sys/net/ipv4/tcp_slow_start_after_idle 0
     write /proc/sys/net/ipv4/tcp_low_latency 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_freq 1689600
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 75
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/iowait_boost_enable 1
     write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 5
-    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 3
     write /sys/class/kgsl/kgsl-3d0/max_pwrlevel 0
-    write /sys/class/kgsl/kgsl-3d0/idle_timer 250
+    write /sys/class/kgsl/kgsl-3d0/idle_timer 80
     start pixelos_daisy_gboard
     start pixelos_daisy_boot
 
