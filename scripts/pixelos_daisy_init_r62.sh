@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r88)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r89)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r88.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r89.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r88"
+log_msg "start uid=$(id -u) r89"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -382,8 +382,12 @@ for perm in android.permission.READ_CALENDAR android.permission.ACCESS_COARSE_LO
     pm grant com.google.android.googlequicksearchbox "$perm" >/dev/null 2>&1 || true
 done
 
-# Trigger init (u:r:init:s0) to set GPU default_pwrlevel=3 (510 MHz) after vendor.post_boot.parsed=1
+# Trigger init (u:r:init:s0) to set GPU default_pwrlevel=3 (510 MHz) + 2.016GHz input_boost after vendor.post_boot.parsed=1
 setprop debug.pixelos.gpu_tuned 1 >/dev/null 2>&1 || true
+
+# Boost rear fingerprint HAL priority for fastest possible screen-off wake & unlock
+FP_PID=$(pidof android.hardware.biometrics.fingerprint-service.xiaomi 2>/dev/null || true)
+[ -n "$FP_PID" ] && renice -n -10 "$FP_PID" >/dev/null 2>&1 || true
 
 # Lightweight UI/input packages -> full -m speed AOT; 200MB+ heavy apps -> -m speed-profile AOT (native hot paths, capped at dalvik.vm.dex2oat-Xmx=256m)
 for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard; do
@@ -398,5 +402,5 @@ for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube c
 done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r88 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r89 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

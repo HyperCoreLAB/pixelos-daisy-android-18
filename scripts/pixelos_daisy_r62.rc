@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r88)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r89)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
@@ -50,6 +50,11 @@ on property:sys.boot_completed=1
     write /sys/block/mmcblk0/queue/read_ahead_kb 128
     write /proc/sys/vm/dirty_writeback_centisecs 1000
     write /proc/sys/vm/dirty_expire_centisecs 500
+    write /proc/sys/vm/stat_interval 10
+    write /proc/sys/kernel/sched_latency_ns 6000000
+    write /proc/sys/kernel/sched_min_granularity_ns 1500000
+    write /proc/sys/kernel/sched_wakeup_granularity_ns 1000000
+    write /proc/sys/kernel/sched_migration_cost_ns 2500000
     write /proc/sys/net/core/rmem_max 16777216
     write /proc/sys/net/core/rmem_default 524288
     write /proc/sys/net/core/wmem_max 16777216
@@ -66,6 +71,8 @@ on property:sys.boot_completed=1
 
 on property:debug.pixelos.gpu_tuned=1
     write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 3
+    write /sys/module/cpu_boost/parameters/input_boost_freq "0:2016000 1:2016000 2:2016000 3:2016000 4:2016000 5:2016000 6:2016000 7:2016000"
+    write /sys/module/cpu_boost/parameters/input_boost_ms 400
 
 on property:vendor.post_boot.parsed=1
     write /sys/block/mmcblk0/queue/read_ahead_kb 128
