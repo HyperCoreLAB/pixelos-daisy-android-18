@@ -1,10 +1,9 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r77)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r78)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
     setprop persist.sys.sf.disable_blurs 1
-    setprop debug.sf.latch_unsignaled 0
-    setprop debug.sf.auto_latch_unsignaled false
+    setprop debug.sf.latch_unsignaled 1
     setprop debug.sf.disable_client_composition_cache 0
     setprop persist.device_config.activity_manager_native_boot.use_freezer false
 

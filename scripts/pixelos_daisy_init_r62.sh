@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r77)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r78)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r77.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r78.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r77"
+log_msg "start uid=$(id -u) r78"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -380,10 +380,10 @@ for perm in android.permission.READ_CALENDAR android.permission.ACCESS_COARSE_LO
     pm grant com.google.android.googlequicksearchbox "$perm" >/dev/null 2>&1 || true
 done
 
-# Always ensure SystemUI, NexusLauncher & Gboard stay AOT speed-compiled (fixes Gboard hangs after Play Store updates)
+# Always ensure SystemUI, NexusLauncher, Gboard & YouTube stay AOT speed-compiled
 (
     sleep 12
-    for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin; do
+    for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.youtube; do
         if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
             nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
         fi
@@ -411,5 +411,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r77 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r78 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
