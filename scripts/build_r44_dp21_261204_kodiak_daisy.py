@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r79"
+VERSION = "18.0-20261229-kodiak-r80"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -510,22 +510,71 @@ try:
     print("[OK] Patched libu2.so Gralloc2 valid usage mask (allows 0x2000 for MSM8953 HW video decoders)")
 
     # Install matched DP21.261204.009 kodiak aconfig storage for /system and /system_ext
-    # Fixes ERROR_FILE_FINGERPRINT_MISMATCH for com.android.launcher3 (enables NotificationBadgeStyle.NUMBER!),
-    # com.android.settings.flags, android.os, android.view.flags, and com.android.graphics.libgui.flags.
+    # Flip com.android.launcher3.enable_notification_count_badge (0 -> 1) in system_ext flag.val & aconfig_flags.pb
+    # so numeric notification count badges work on first boot & survive every factory reset with 0 fingerprint mismatches!
+    ac_work = os.path.join(work, "aconfig_kodiak")
+    os.makedirs(ac_work, exist_ok=True)
+    sext_fv = bytearray(open(f"{KODIAK}/system_ext/etc/aconfig/flag.val", "rb").read())
+    _, _slen = struct.unpack("<II", sext_fv[0:8])
+    _, _, _val_off = struct.unpack("<III", sext_fv[8 + _slen + 1:8 + _slen + 13])
+    _badge_off = _val_off + 1 + 18  # com.android.launcher3 bool_start=1, fidx=18
+    assert _badge_off == 0x32 and sext_fv[_badge_off] == 0, f"Unexpected badge offset/val: {_badge_off:#x} val={sext_fv[_badge_off]}"
+    sext_fv[_badge_off] = 1
+    sext_fv_patched = os.path.join(ac_work, "system_ext_flag.val")
+    open(sext_fv_patched, "wb").write(sext_fv)
+
+    def _rvar(d, i):
+        v = s = 0
+        while True:
+            b = d[i]; i += 1; v |= (b & 0x7f) << s
+            if not (b & 0x80): return v, i
+            s += 7
+    def _evar(v):
+        o = bytearray()
+        while True:
+            b = v & 0x7f; v >>= 7
+            o.append(b | (0x80 if v else 0))
+            if not v: return bytes(o)
+    sext_pb = open(f"{KODIAK}/system_ext/etc/aconfig_flags.pb", "rb").read()
+    sext_pb_out = bytearray(); _i = 0; _flipped = 0
+    while _i < len(sext_pb):
+        _tag, _i = _rvar(sext_pb, _i); _ln, _i = _rvar(sext_pb, _i)
+        _fb = bytearray(sext_pb[_i:_i + _ln]); _i += _ln
+        _j = 0; _fp = _fn = ""; _sp = None
+        while _j < len(_fb):
+            _ft, _j = _rvar(_fb, _j); _ffn, _fwt = _ft >> 3, _ft & 7
+            if _fwt == 0:
+                _vp = _j; _val, _j = _rvar(_fb, _j)
+                if _ffn == 6: _sp = (_vp, _val)
+            elif _fwt == 2:
+                _fln, _j = _rvar(_fb, _j); _fval = _fb[_j:_j + _fln]; _j += _fln
+                if _ffn == 1: _fp = _fval.decode()
+                elif _ffn == 2: _fn = _fval.decode()
+            elif _fwt == 1: _j += 8
+            elif _fwt == 5: _j += 4
+        if _fp == "com.android.launcher3" and _fn == "enable_notification_count_badge":
+            assert _sp is not None and _sp[1] == 2
+            _fb[_sp[0]] = 1  # ENABLED
+            _flipped += 1
+        sext_pb_out += _evar(_tag) + _evar(len(_fb)) + _fb
+    assert _flipped == 1, f"Expected 1 PB flip for enable_notification_count_badge, got {_flipped}"
+    sext_pb_patched = os.path.join(ac_work, "system_ext_aconfig_flags.pb")
+    open(sext_pb_patched, "wb").write(sext_pb_out)
+
     ac_cmds = []
     for src_base, dst_base in (
         (f"{KODIAK}/system/system/etc", "system/etc"),
         (f"{KODIAK}/system_ext/etc", "system/system_ext/etc"),
     ):
         for fn in ("flag.info", "flag.map", "flag.val", "package.map"):
-            sf = f"{src_base}/aconfig/{fn}"
+            sf = sext_fv_patched if (dst_base == "system/system_ext/etc" and fn == "flag.val") else f"{src_base}/aconfig/{fn}"
             if os.path.isfile(sf):
                 ac_cmds.extend(dbg_write_cmds(f"{dst_base}/aconfig/{fn}", sf, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"))
-        pb_src = f"{src_base}/aconfig_flags.pb"
+        pb_src = sext_pb_patched if dst_base == "system/system_ext/etc" else f"{src_base}/aconfig_flags.pb"
         if os.path.isfile(pb_src):
             ac_cmds.extend(dbg_write_cmds(f"{dst_base}/aconfig_flags.pb", pb_src, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_file:s0"))
     run_debugfs(OUT_IMG, ac_cmds)
-    print("[OK] Installed matched DP21.261204.009 kodiak system & system_ext aconfig storage (fixes Launcher3 number badges & flag fingerprints)")
+    print("[OK] Installed matched DP21.261204.009 kodiak aconfig + enabled com.android.launcher3.enable_notification_count_badge @ 0x32")
 
     # Preserve daisy's Camera HAL 2.4 cameraserver + private libgu1.so copy of daisy libgui.so
     # so cameraserver links DisplayEventReceiver::getLatestVsyncEventData while rest of OS uses DP21.261204.009 libgui.so!

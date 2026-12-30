@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r79)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r80)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r79.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r80.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r79"
+log_msg "start uid=$(id -u) r80"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -131,6 +131,7 @@ put_if_unset secure double_tap_to_wake 1
 put_if_unset secure double_tap_to_sleep 1
 # Force numeric notification count badges (2 = number badge; 1 = dot only)
 run_log settings put secure notification_badging 2
+aflags enable com.android.launcher3.enable_notification_count_badge >/dev/null 2>&1 || true
 
 run_log settings put system min_refresh_rate 60.0
 run_log settings put system peak_refresh_rate 60.0
@@ -411,5 +412,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r79 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r80 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
