@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r74"
+VERSION = "18.0-20261229-kodiak-r75"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -339,6 +339,103 @@ def patch_gsi_services_jar(src_jar, dst_jar):
 """
         ce_txt = ce_txt[:ce_pos] + ce_insert + ce_txt[ce_pos + len(ce_anchor):] + ce_helper
         open(ce_path, "w", encoding="utf-8").write(ce_txt)
+
+        # 3. Transition.smali + Transition$KgWatchdog.smali (1.2s failsafe watchdog for KEYGUARD_GOING_AWAY 0x100)
+        # Breaks Android 18 WindowManagerLsVis vs KeyguardViewMediator race deadlock permanently (no 7s/31s blank lock hang!).
+        tr_path = os.path.join(dec_dir, "smali_classes4", "com", "android", "server", "wm", "Transition.smali")
+        tr_txt = open(tr_path, "r", encoding="utf-8").read()
+        tr_anchor = "invoke-interface {p3, v0, p1, p2, v1}, Landroid/window/ITransitionPlayer;->onTransitionReady(Landroid/os/IBinder;Landroid/window/TransitionInfo;Landroid/view/SurfaceControl$Transaction;Landroid/view/SurfaceControl$Transaction;)V"
+        tr_pos = tr_txt.find(tr_anchor)
+        assert tr_pos != -1, "Transition.sendTransitionReady onTransitionReady anchor not found"
+        tr_insert = (
+            tr_anchor
+            + "\n\n    invoke-direct {p0}, Lcom/android/server/wm/Transition;->scheduleKeyguardGoingAwayWatchdog()V"
+        )
+        tr_helper = """
+.method private scheduleKeyguardGoingAwayWatchdog()V
+    .locals 4
+
+    iget v0, p0, Lcom/android/server/wm/Transition;->mFlags:I
+
+    and-int/lit16 v0, v0, 0x100
+
+    if-eqz v0, :cond_ret
+
+    iget-object v0, p0, Lcom/android/server/wm/Transition;->mController:Lcom/android/server/wm/TransitionController;
+
+    iget-object v0, v0, Lcom/android/server/wm/TransitionController;->mAtm:Lcom/android/server/wm/ActivityTaskManagerService;
+
+    iget-object v0, v0, Lcom/android/server/wm/ActivityTaskManagerService;->mH:Lcom/android/server/wm/ActivityTaskManagerService$H;
+
+    new-instance v1, Lcom/android/server/wm/Transition$KgWatchdog;
+
+    invoke-direct {v1, p0}, Lcom/android/server/wm/Transition$KgWatchdog;-><init>(Lcom/android/server/wm/Transition;)V
+
+    const-wide/16 v2, 0x4b0
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    :cond_ret
+    return-void
+.end method
+"""
+        tr_txt = tr_txt[:tr_pos] + tr_insert + tr_txt[tr_pos + len(tr_anchor):] + tr_helper
+        open(tr_path, "w", encoding="utf-8").write(tr_txt)
+
+        wd_path = os.path.join(dec_dir, "smali_classes4", "com", "android", "server", "wm", "Transition$KgWatchdog.smali")
+        open(wd_path, "w", encoding="utf-8").write(""".class final Lcom/android/server/wm/Transition$KgWatchdog;
+.super Ljava/lang/Object;
+.implements Ljava/lang/Runnable;
+
+.field private final mTransition:Lcom/android/server/wm/Transition;
+
+.method constructor <init>(Lcom/android/server/wm/Transition;)V
+    .locals 0
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Lcom/android/server/wm/Transition$KgWatchdog;->mTransition:Lcom/android/server/wm/Transition;
+
+    return-void
+.end method
+
+.method public run()V
+    .locals 4
+
+    iget-object v0, p0, Lcom/android/server/wm/Transition$KgWatchdog;->mTransition:Lcom/android/server/wm/Transition;
+
+    iget-object v1, v0, Lcom/android/server/wm/Transition;->mController:Lcom/android/server/wm/TransitionController;
+
+    iget-object v1, v1, Lcom/android/server/wm/TransitionController;->mAtm:Lcom/android/server/wm/ActivityTaskManagerService;
+
+    iget-object v1, v1, Lcom/android/server/wm/ActivityTaskManagerService;->mGlobalLock:Lcom/android/server/wm/WindowManagerGlobalLock;
+
+    monitor-enter v1
+
+    :try_start_0
+    invoke-virtual {v0}, Lcom/android/server/wm/Transition;->isPlaying()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_done
+
+    invoke-virtual {v0}, Lcom/android/server/wm/Transition;->cleanUpOnFailure()V
+
+    :cond_done
+    monitor-exit v1
+
+    return-void
+
+    :catchall_0
+    move-exception v3
+
+    monitor-exit v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    throw v3
+.end method
+""")
 
         subprocess.run(["java", "-jar", APKTOOL_JAR, "b", "-o", rebuilt_jar, dec_dir], check=True)
         with zipfile.ZipFile(rebuilt_jar, "r") as zr:
