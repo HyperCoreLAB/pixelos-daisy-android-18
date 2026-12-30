@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r68)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r71)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r68.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r71.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r68"
+log_msg "start uid=$(id -u) r71"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -58,12 +58,7 @@ if [ ! -f "$CLEAN_MARKER" ]; then
         com.android.systemui.global_actions_blur_sc_transaction \
         com.android.systemui.lockscreen_blur_throttling \
         com.android.systemui.clock_stack_update \
-        com.android.systemui.shared.app_launch_quick_affordances \
-        com.android.systemui.notification_shade_blur \
-        com.android.systemui.compose_blur_modifier_node \
-        com.android.systemui.enable_lockscreen_blur \
-        com.android.systemui.lockscreen_blur_for_notifications \
-        com.android.systemui.lockscreen_bundle_header_blur; do
+        com.android.systemui.shared.app_launch_quick_affordances; do
         cmd device_config clear_override systemui "$sf" >/dev/null 2>&1 || true
         cmd device_config delete systemui "$sf" >/dev/null 2>&1 || true
     done
@@ -87,6 +82,15 @@ fi
 
 run_log device_config override systemui use_back_gesture_ml_model false
 run_log device_config put systemui android.app.jank.app_jank_trace_trigger false
+# Disable Adreno 506 SystemUI Compose blur shaders (fixes 77% SystemUI jank / 4950ms GPU stalls)
+for sb in \
+    com.android.systemui.notification_shade_blur \
+    com.android.systemui.compose_blur_modifier_node \
+    com.android.systemui.enable_lockscreen_blur \
+    com.android.systemui.lockscreen_blur_for_notifications \
+    com.android.systemui.lockscreen_bundle_header_blur; do
+    run_log device_config override systemui "$sb" false
+done
 
 for st in \
     shortcut_appsearch_integration \
@@ -104,8 +108,10 @@ run_log device_config override notifications com.android.systemui.notif_focusabl
 
 # 3. Multitasking, memory & ART startup cache (deduplicated)
 run_log device_config put activity_manager max_cached_processes 10
+run_log device_config put activity_manager max_empty_time_millis 900000
 run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
 run_log device_config put activity_manager max_phantom_processes 32
+run_log device_config put jobscheduler fc_applied_min_delay_ms 60000
 run_log device_config put activity_manager_native_boot use_freezer false
 run_log device_config put lmkd_native use_psi false
 run_log device_config put lmkd_native kill_heaviest_task false
@@ -129,7 +135,7 @@ run_log settings put system peak_refresh_rate 60.0
 run_log settings put global cached_apps_freezer disabled
 run_log settings put global disable_window_blurs 1
 wm disable-blur 1 >/dev/null 2>&1 || true
-run_log settings put secure accessibility_reduce_transparency 1
+run_log settings put secure accessibility_reduce_transparency 0
 run_log settings put secure sysui_rounded_content_padding 8
 run_log settings put global heads_up_notifications_enabled 1
 run_log settings put global notification_bubbles 1
@@ -393,5 +399,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r68 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r71 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

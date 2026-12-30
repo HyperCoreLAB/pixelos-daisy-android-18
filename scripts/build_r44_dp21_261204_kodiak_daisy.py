@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r68"
+VERSION = "18.0-20261229-kodiak-r71"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -384,6 +384,21 @@ try:
         daisy_extra_jars[jname] = jp
     print(f"[INFO] Preserved daisy-only framework jars: {list(daisy_extra_jars.keys())}")
 
+    # Patch daisy's system/lib64/libu2.so (Gralloc2Mapper::validateBufferDescriptorInfo)
+    # Allow GRALLOC_USAGE_EXTERNAL_DISP (0x2000) requested by MSM8953 OMX.qcom.video.decoder.*
+    # Fixes black/dark YouTube & HW video playback (Gralloc2: invalid usage bits 0x2000 -> -22).
+    libu2_tmp = os.path.join(work, "libu2.so")
+    subprocess.run(["debugfs", "-R", f'dump system/lib64/libu2.so "{libu2_tmp}"', BASE_IMG], check=True, capture_output=True)
+    u2_data = bytearray(open(libu2_tmp, "rb").read())
+    u2_expect = bytes.fromhex("098084d2080840f90a8084d2")
+    u2_repl = bytes.fromhex("098080d2080840f90a8080d2")
+    u2_pos = u2_data.find(u2_expect)
+    assert u2_pos == 0x41418, f"Unexpected libu2.so Gralloc2 mask offset: {u2_pos}"
+    u2_data[u2_pos:u2_pos + len(u2_repl)] = u2_repl
+    open(libu2_tmp, "wb").write(u2_data)
+    run_debugfs(OUT_IMG, dbg_write_cmds("system/lib64/libu2.so", libu2_tmp, mode="0100644", uid=0, gid=0, selinux="u:object_r:system_lib_file:s0"))
+    print("[OK] Patched libu2.so Gralloc2 valid usage mask (allows 0x2000 for MSM8953 HW video decoders)")
+
     # Preserve daisy's Camera HAL 2.4 cameraserver + private libgu1.so copy of daisy libgui.so
     # so cameraserver links DisplayEventReceiver::getLatestVsyncEventData while rest of OS uses DP21.261204.009 libgui.so!
     daisy_cam = os.path.join(work, "cameraserver")
@@ -428,6 +443,8 @@ try:
         "system/product/priv-app/AgentUnderstanderPrebuilt",
         "system/product/priv-app/PrebuiltGmsCore/m/independent",
         "system/product/app/WebViewGoogle",
+        "system/product/app/Chrome",
+        "system/product/app/Chrome-Stub",
         "system/product/app/LatinImeGoogle",
         "system/product/app/AiIconsPrebuiltRelease",
         "system/product/app/PlayAutoInstallConfig",
@@ -629,14 +646,12 @@ try:
         ("LatinIMEGooglePrebuilt", "LatinIMEGooglePrebuilt.apk"),
         ("WebViewGoogle", "WebViewGoogle.apk.gz"),
         ("WebViewGoogle-Stub", "WebViewGoogle-Stub.apk"),
-        ("Chrome", "Chrome.apk.gz"),
-        ("Chrome-Stub", "Chrome-Stub.apk"),
     ):
         add_cmds.extend(dbg_mkdir_cmds(f"system/product/app/{adir}"))
         add_cmds.extend(dbg_write_cmds(f"system/product/app/{adir}/{afile}", f"{p11_dir}/{afile}"))
-    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6, WebView.gz & permanent Chrome.apk.gz (104MB)")
+    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6 & WebView.gz (Chrome not preinstalled — install from Play Store)")
 
-    # PrebuiltBugle.apk (176MB) moved to Play Store so full Pixel 11 Chrome.apk.gz (104MB) fits permanently in /system and survives factory reset.
+    # Chrome & PrebuiltBugle are not preinstalled (install cleanly from Play Store; services.jar NativeOnly fix stays permanent).
 
     # Install official Pixel 11 Pro XL SetupWizardPrebuilt_versioned (com.google.android.setupwizard)
     k_suw = "/home/riajul/rom_build/kodiak_stock/setupwizard/SetupWizardPrebuilt_versioned.apk"
