@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r72)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r74)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r72.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r74.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r72"
+log_msg "start uid=$(id -u) r74"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -106,26 +106,16 @@ run_log device_config override accessibility com.android.systemui.floating_menu_
 run_log device_config override notifications com.android.systemui.lockscreen_stack_height_layout_fix true
 run_log device_config override notifications com.android.systemui.notif_focusable_with_qs_open true
 
-# 3. Multitasking (20 bg apps + 3GB lz4 ZRAM), memory & ART startup cache (deduplicated)
-ZRAM_CUR=$(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
-if [ "$ZRAM_CUR" -lt 3221225472 ] 2>/dev/null; then
-    swapoff /dev/block/zram0 >/dev/null 2>&1 || true
-    echo 1 > /sys/block/zram0/reset 2>/dev/null || true
-    echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
-    echo 3221225472 > /sys/block/zram0/disksize 2>/dev/null || true
-    mkswap /dev/block/zram0 >/dev/null 2>&1 || true
-    swapon -p 10 /dev/block/zram0 >/dev/null 2>&1 || true
-    log_msg "zram resized to 3072MB lz4"
-fi
-run_log device_config put activity_manager max_cached_processes 20
-run_log device_config put activity_manager max_empty_time_millis 1800000
+# 3. Multitasking (balanced 12 cached processes for 4GB RAM), memory & ART startup cache
+run_log device_config put activity_manager max_cached_processes 12
+run_log device_config put activity_manager max_empty_time_millis 600000
 run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
 run_log device_config put activity_manager max_phantom_processes 32
 run_log device_config put jobscheduler fc_applied_min_delay_ms 60000
 run_log device_config put activity_manager_native_boot use_freezer false
 run_log device_config put lmkd_native use_psi false
 run_log device_config put lmkd_native kill_heaviest_task false
-run_log device_config put lmkd_native swap_util_max 95
+run_log device_config put lmkd_native swap_util_max 90
 run_log device_config put runtime_native_boot usap_pool_enabled true
 run_log device_config put runtime_native use_app_image_startup_cache true
 
@@ -421,5 +411,5 @@ if [ ! -f "$AOT_MARKER" ]; then
 fi
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r72 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r74 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
