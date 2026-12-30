@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r85)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r86)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r85.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r86.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r85"
+log_msg "start uid=$(id -u) r86"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -384,13 +384,18 @@ done
 # Trigger init (u:r:init:s0) to set GPU default_pwrlevel=3 (510 MHz) after vendor.post_boot.parsed=1
 setprop debug.pixelos.gpu_tuned 1 >/dev/null 2>&1 || true
 
-# Ensure lightweight UI/input packages stay AOT speed-compiled (never full-speed compile 200MB+ apps — avoids 1.5GB dex2oat64 RAM spike)
+# Lightweight UI/input packages -> full -m speed AOT; 200MB+ heavy apps -> -m speed-profile AOT (native hot paths, capped at dalvik.vm.dex2oat-Xmx=256m)
 for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard; do
     if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
         nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
     fi
 done
+for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome; do
+    if pm path "$hpkg" >/dev/null 2>&1 && ! dumpsys package "$hpkg" 2>/dev/null | grep -qE "status=(speed|speed-profile)(\]| )"; then
+        nice -n 15 cmd package compile -m speed-profile "$hpkg" >/dev/null 2>&1 || true
+    fi
+done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r85 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r86 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
