@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r86"
+VERSION = "18.0-20261229-kodiak-r87"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -661,6 +661,8 @@ try:
         "system/app/BasicDreams",
         "system/priv-app/TagGoogle",
         "system/priv-app/MusicFX",
+        "system/fonts/NotoSansCJK-Regular.ttc",
+        "system/system_ext/priv-app/AvatarPickerGoogle",
         "system/priv-app/TeleService",
         "system/priv-app/BackupRestoreConfirmation",
         "system/priv-app/BuiltInPrintService",
@@ -833,17 +835,20 @@ try:
         ("DevicePersonalizationAiAiPrebuiltPixel2026", "DevicePersonalizationAiAiPrebuiltPixel2026.apk"),
         ("SettingsIntelligenceGooglePrebuilt", "SettingsIntelligenceGooglePrebuilt.apk"),
         ("TurboPrebuilt", "TurboPrebuilt.apk"),
-        ("FilesPrebuilt", "FilesPrebuilt.apk"),
     ):
         add_cmds.extend(dbg_mkdir_cmds(f"system/product/priv-app/{pdir}"))
         add_cmds.extend(dbg_write_cmds(f"system/product/priv-app/{pdir}/{papk}", f"{p11_dir}/{papk}"))
+    k_bugle = "/home/riajul/rom_build/kodiak_stock/bugle/PrebuiltBugle.apk"
+    assert os.path.isfile(k_bugle), f"Missing {k_bugle}"
+    add_cmds.extend(dbg_mkdir_cmds("system/product/priv-app/PrebuiltBugle"))
+    add_cmds.extend(dbg_write_cmds("system/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk", k_bugle))
     for adir, afile in (
         ("LatinIMEGooglePrebuilt", "LatinIMEGooglePrebuilt.apk"),
         ("WebViewGoogle", "WebViewGoogle.apk"),
     ):
         add_cmds.extend(dbg_mkdir_cmds(f"system/product/app/{adir}"))
         add_cmds.extend(dbg_write_cmds(f"system/product/app/{adir}/{afile}", f"{p11_dir}/{afile}"))
-    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), Files (29MB), Gboard 18.6 & uncompressed WebViewGoogle.apk (179MB, ARMv8.0-safe)")
+    print("[OK] Installed genuine Pixel 11 Pro XL AiAi (104MB), SettingsIntelligenceGoogle (24MB), Turbo (14MB), PrebuiltBugle Messages (177MB), Gboard 18.6 & uncompressed WebViewGoogle.apk (171MB)")
 
     # Chrome & PrebuiltBugle are not preinstalled (install cleanly from Play Store; services.jar NativeOnly fix stays permanent).
 
