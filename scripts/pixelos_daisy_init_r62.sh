@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r93)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r94)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r93.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r94.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r93"
+log_msg "start uid=$(id -u) r94"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -114,17 +114,17 @@ run_log device_config override accessibility com.android.systemui.floating_menu_
 run_log device_config override notifications com.android.systemui.lockscreen_stack_height_layout_fix true
 run_log device_config override notifications com.android.systemui.notif_focusable_with_qs_open true
 
-# 3. Snappy high-RAM + heavy-app profile: 12 cached processes + 2.56GB lz4 ZRAM + dex2oat-Xmx=256m cap
-run_log device_config put activity_manager max_cached_processes 12
-run_log device_config put activity_manager max_empty_time_millis 600000
+# 3. Anti-thrash heavy-app multitasking profile: proactive kswapd headroom + 10 cached processes + ZRAM thrash guard
+run_log device_config put activity_manager max_cached_processes 10
+run_log device_config put activity_manager max_empty_time_millis 300000
 run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
 run_log device_config put activity_manager max_phantom_processes 32
 run_log device_config put jobscheduler fc_applied_min_delay_ms 60000
 run_log device_config put activity_manager_native_boot use_freezer false
 run_log device_config put lmkd_native use_psi false
 run_log device_config put lmkd_native kill_heaviest_task false
-run_log device_config put lmkd_native swap_util_max 95
-run_log device_config put lmkd_native swap_free_low_percentage 5
+run_log device_config put lmkd_native swap_util_max 85
+run_log device_config put lmkd_native swap_free_low_percentage 10
 run_log device_config put runtime_native_boot usap_pool_enabled false
 run_log device_config put runtime_native use_app_image_startup_cache true
 
@@ -403,12 +403,12 @@ for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.googl
         nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
     fi
 done
-for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome; do
+for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube com.android.chrome com.facebook.katana com.instagram.android com.facebook.orca; do
     if pm path "$hpkg" >/dev/null 2>&1 && ! dumpsys package "$hpkg" 2>/dev/null | grep -qE "status=(speed|speed-profile)(\]| )"; then
         nice -n 15 cmd package compile -m speed-profile "$hpkg" >/dev/null 2>&1 || true
     fi
 done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r93 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r94 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0
