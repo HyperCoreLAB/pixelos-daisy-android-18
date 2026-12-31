@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest">
-    <img src="https://img.shields.io/badge/Download-v18.0--20261229--kodiak--r93-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
+    <img src="https://img.shields.io/badge/Download-v18.0--20261229--kodiak--r95-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
   </a>
   <a href="INSTALL.md">
     <img src="https://img.shields.io/badge/Guide-Flash%20%26%20Root-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Installation Guide"/>
@@ -71,20 +71,23 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   <img src="assets/highlights-cards.svg" alt="Highlights Cards" width="100%"/>
 </p>
 
-### What's New in `v18.0-20261229-kodiak-r93`
+### What's New in `v18.0-20261229-kodiak-r95`
 
-- **Mobile Data & Carrier APNs (`r93`):**
-  - Permanently patched `/system/product/etc/apns-conf.xml` with complete APNs for Banglalink (`47003`: `blweb`, `blmms`), Robi (`47002`: `internet`), Teletalk (`47004`: `gprs`), and Airtel (`47007`: `internet`) alongside Grameenphone (`47001`), plus automatic one-time APN restore (`carriers/restore`) on upgrade. Verified live on 4G LTE (`rmnet_data2` IPv6 + CLAT IPv4).
+- **Sustained High-Speed Wi-Fi, Mobile Data & Carrier APNs (`r93`–`r95`):**
+  - Disabled Wi-Fi power-save throttling (`wifi_power_save=0`) and boosted network buffers (`netdev_max_backlog=4096`, `optmem_max=65536`, `tcp_mtu_probing=1`, `tcp_tw_reuse=1`, `tcp_no_metrics_save=1`).
+  - Permanently patched `/system/product/etc/apns-conf.xml` with complete APNs for Banglalink (`47003`: `blweb`, `blmms`), Robi (`47002`: `internet`), Teletalk (`47004`: `gprs`), and Airtel (`47007`: `internet`) alongside Grameenphone (`47001`), plus automatic one-time APN restore (`carriers/restore`) on upgrade.
+- **Anti-Thrash Heavy Multitasking & Generic Auto-AOT (`r94`–`r95`):**
+  - Added `96 MB` proactive async `kswapd` headroom (`extra_free_kbytes=98304`, `watermark_scale_factor=200`), anti-thrash `max_cached_processes=10` + `swap_util_max=85`, and `GPU default_pwrlevel=2` (`560 MHz` wakeup floor) to eliminate scroll stutter and Quick Settings lag under heavy multitasking.
+  - Generic `speed-profile` AOT compilation for any installed 3rd-party user app (no hardcoded app list) alongside full `-m speed` AOT for `SystemUI`, `Pixel Launcher`, `Gboard`, `Gemini`, and `Settings` (all capped at `dalvik.vm.dex2oat-Xmx=256m`).
 - **Play Store Sign-In, WebView & Permanent Google Messages (`r84`–`r87`):**
-  - Replaced compressed `WebViewGoogle.apk.gz` + stub with uncompressed Google-signed Pixel 11 Pro XL `WebViewGoogle.apk` (`157.0.8103.50`, ARMv8.0-A safe) and patched `PackageAbiHelperImpl.maybeThrowExceptionForMultiArchCopy` in `services.jar` so 64-bit-only `multiArch` Pixel 11 Pro XL APKs derive `primaryCpuAbi=arm64-v8a` cleanly on 64+32-bit `daisy` (fixes "Replace Google Play Services" on sign-in, survives factory reset).
+  - Uncompressed Google-signed Pixel 11 Pro XL `WebViewGoogle.apk` (`157.0.8103.50`, ARMv8.0-A safe) + `PackageAbiHelperImpl.maybeThrowExceptionForMultiArchCopy` patch in `services.jar` so 64-bit-only `multiArch` Pixel 11 Pro XL APKs derive `primaryCpuAbi=arm64-v8a` cleanly on 64+32-bit `daisy` (fixes "Replace Google Play Services" on sign-in, survives factory reset).
   - Permanently baked official Pixel 11 Pro XL stable `PrebuiltBugle.apk` (Google Messages, `177 MB`) into `/system/product/priv-app/PrebuiltBugle/`.
-- **Loudspeaker & Call Echo Cancellation (`r91`–`r92`):**
-  - Enabled Qualcomm Hexagon DSP Fluence (`persist.vendor.audio.fluence.voicecall=true`, `voicerec=true`) while preserving stock calibrated single-mic loudspeaker AEC (`speaker=false`, ACDB `291`) without touching mic gain or speaker volume.
-- **Display Smoothness, Low-Latency Scheduler & Balanced RAM (`r88`–`r93`):**
-  - Restored native Qualcomm SDM hardware overlays (`persist.hwc.mdpcomp.enable=true`), disabled SurfaceFlinger transaction tracing, set Adreno 506 `default_pwrlevel=3` (`510 MHz` wakeup floor), tuned CFS low-latency scheduler (`6ms / 1.5ms / 1ms / 2.5ms`, `vm/stat_interval=10`), full `2.016 GHz` 400 ms `input_boost`, `dalvik.vm.dex2oat-Xmx=256m`, `max_cached_processes=12` backed by `2.56 GB` `lz4` ZRAM, and AOT `-m speed` compilation for `SystemUI`, `Pixel Launcher`, `Gboard`, `Gemini`, and `Settings`.
+- **Loudspeaker & Call Echo Cancellation + Display Smoothness (`r88`–`r92`):**
+  - Enabled Qualcomm Hexagon DSP Fluence (`persist.vendor.audio.fluence.voicecall=true`, `voicerec=true`) while keeping stock calibrated single-mic loudspeaker AEC (`speaker=false`, ACDB `291`) without touching mic gain or speaker volume.
+  - Restored native Qualcomm SDM hardware overlays (`persist.hwc.mdpcomp.enable=true`), disabled SurfaceFlinger transaction tracing, tuned CFS low-latency scheduler (`6ms / 1.5ms / 1ms / 2.5ms`, `vm/stat_interval=10`), and full `2.016 GHz` 400 ms `input_boost`.
 - **Pixel 11 Pro XL `DP21.261204.009` Parity (`r44`–`r80`):**
   - Full `kodiak` `DP21.261204.009` framework/SystemUI/Settings/Setup Wizard port with permanent Pixel 11 Pro XL wallpaper & 4-icon dock overlays, matched `DP21.261204.009` aconfig storage with numeric notification count badges (`enable_notification_count_badge`), `libu2.so` Gralloc2 hardware YouTube/video fix, and `Transition$KgWatchdog` long-idle unlock deadlock failsafe in `services.jar`.
-  - Stamped `ro.pixelos.build.version=18.0-20261229-kodiak-r93`.
+  - Stamped `ro.pixelos.build.version=18.0-20261229-kodiak-r95`.
 
 ### Included from Previous Releases
 
@@ -100,7 +103,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
 | **Pixel UI, Launcher & Boot** | Android 18 Pixel Launcher with native App Drawer Monet themed icons, working At a Glance, Lock Screen Shortcuts, 16 Pixel wallpapers, unmodified Google Messages, and a pure white 2026 Gradient "G" boot splash and boot animation. |
 | **Universal Recovery ZIP** | Static `aarch64` `update-binary` + bundled `busybox` with 512 MiB chunked images, direct active-slot flashing, eMMC SHA-256 readback verification, and OTA CMS signing matching `PixelOSRecovery_daisy.img`. |
 
-### How to Flash (`v18.0-20261229-kodiak-r93`)
+### How to Flash (`v18.0-20261229-kodiak-r95`)
 
 - **Recovery / ADB Sideload:**
   1. Boot `PixelOSRecovery_daisy.img` (or OrangeFox / TWRP). If coming from another ROM, run **Format Data** first.
@@ -111,7 +114,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   3. **A/B Recovery Note:** After `adb sideload` hits 100%, the phone automatically reboots back into recovery once so the updated slot settles. This is normal — just tap **Reboot system now**.
   4. Sign in to Google Play Store and install or update **Google Chrome** and **Files by Google**.
 - **Fastboot:** Extract `Google_PixelOS_Android18_daisy.zip` and run `flash_fastboot.sh` (Linux/macOS) or `flash_fastboot.bat` (Windows).
-- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `97a473430dc3683f6d7653f47f7f34a102abe64a9073b2a0f0b4e4c69f12650b`
+- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `376cb5daf34f3e87406dd4bf398e9f9b4d68688abfb385d765cd5452ff917b30`
 - **Optional Root:** Never rooted by default. `Magisk-v31.1.apk` is included in the release assets if you want to root manually.
 
 <p align="center">

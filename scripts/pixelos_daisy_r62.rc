@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r94)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r95)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
@@ -65,6 +65,8 @@ on property:sys.boot_completed=1
     write /proc/sys/net/core/rmem_default 524288
     write /proc/sys/net/core/wmem_max 16777216
     write /proc/sys/net/core/wmem_default 524288
+    write /proc/sys/net/core/netdev_max_backlog 4096
+    write /proc/sys/net/core/optmem_max 65536
     write /proc/sys/net/ipv4/tcp_rmem "4096 524288 16777216"
     write /proc/sys/net/ipv4/tcp_wmem "4096 524288 16777216"
     write /proc/sys/net/ipv4/tcp_window_scaling 1
@@ -72,11 +74,14 @@ on property:sys.boot_completed=1
     write /proc/sys/net/ipv4/tcp_fastopen 3
     write /proc/sys/net/ipv4/tcp_slow_start_after_idle 0
     write /proc/sys/net/ipv4/tcp_low_latency 1
+    write /proc/sys/net/ipv4/tcp_mtu_probing 1
+    write /proc/sys/net/ipv4/tcp_tw_reuse 1
+    write /proc/sys/net/ipv4/tcp_no_metrics_save 1
     start pixelos_daisy_gboard
     start pixelos_daisy_boot
 
 on property:debug.pixelos.gpu_tuned=1
-    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 3
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2
     write /sys/module/cpu_boost/parameters/input_boost_freq "0:2016000 1:2016000 2:2016000 3:2016000 4:2016000 5:2016000 6:2016000 7:2016000"
     write /sys/module/cpu_boost/parameters/input_boost_ms 400
 
