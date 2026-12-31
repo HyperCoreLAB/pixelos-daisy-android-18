@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/HyperCoreLAB/pixelos-daisy-android-18/releases/latest">
-    <img src="https://img.shields.io/badge/Download-v18.0--20261227--r34-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
+    <img src="https://img.shields.io/badge/Download-v18.0--20261229--kodiak--r93-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Download Latest Release"/>
   </a>
   <a href="INSTALL.md">
     <img src="https://img.shields.io/badge/Guide-Flash%20%26%20Root-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Installation Guide"/>
@@ -71,24 +71,20 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   <img src="assets/highlights-cards.svg" alt="Highlights Cards" width="100%"/>
 </p>
 
-### What's New in `v18.0-20261227-r34`
+### What's New in `v18.0-20261229-kodiak-r93`
 
-- **Google Pixel 11 Pro XL Identity (Clean `daisy` Port):**
-  - Configured Google services identity as **Google Pixel 11 Pro XL** (`google` / `Google` / `google/kodiak/kodiak:18/DP21.261120.006/17058340:user/release-keys`, `ro.com.google.clientidbase=android-google`) while keeping `ro.product.device=daisy`, `ro.pixelos.device=daisy`, vendor hardware HALs, and PixelOS OTA updater 100% intact.
-- **Permanent System Bugfixes (Zero Features Removed):**
-  - Patched `FileIntegrity.setUpFsVerity` in `services.jar` (`classes3.dex`) so Linux 4.9 stops throwing `ResilientAtomicFile` `ENOTTY` `IOException` stack traces in `system_server` on every shortcut write.
-  - Silenced 3-second `SatelliteController` error spam on non-satellite MSM8953 hardware (`log.tag.SatelliteController=S`) and cleaned stale `.idsig` sidecars on rebuilt Daisy overlays.
-  - Fixed Digital Wellbeing (`com.google.android.apps.wellbeing`) and Play Protect (`com.google.android.verifier`) stuck in the `NEVER` standby bucket (eliminates `JobScheduler` errors).
-  - Enabled official Android 18 stability flags (battery usage stats fix, Bluetooth SDP/BLE fixes, Wi-Fi Hotspot startup fix, timezone alarm rescheduling fix, lockscreen unlock transition fix, window transition timeout fix, and Settings provider caching).
-- **New Native Pixel & Android 18 Features (Bubbles & Pixel Launcher 100% Intact):**
-  - Unlocked hardware-accelerated **Night Light** (blue light filter with schedule & color temperature slider), **Extra Dim** (reduce bright colors), **Color Correction / Inversion**, **Multiple Users & Guest Mode**, **360-degree screen rotation**, **Pixel text-selection haptics**, **screen-off long-press power**, **Screen Recording separate mic audio track**, MediaProvider directory search, and prefix call blocking via `PixelOSFeaturesOverlay.apk`.
-  - Preserved full **Notification Bubbles & Bubble Apps** alongside universal resizable rounded floating windows (`config_supportsNonResizableMultiWindow=1`, `desktop_use_rounded_corners=true`, `desktop_veiled_resizing=true`).
-- **Pixel Launcher Upgrades, Anti-Lag & Faster App Loading:**
-  - Upgraded `PixelOSLauncherOverlay.apk` (`config_largeHeap=true` + snappier App Drawer, Folder, Bottom Sheet, and Page Snap animation timings) and locked ON verified Pixel Launcher power flags (`enable_tap_to_move`, `widget_config_then_add`, `enable_responsive_workspace`, `prevent_overlay_open_during_app_launch`, `skip_drawing_cache_for_layers`, and 4-item search suggestions), cutting janky frames by 35%.
-  - Added `PixelOSSystemUIOverlay.apk` (`config_supportBlurredWallpaper=false`) to eliminate Adreno 506 GPU wallpaper blur lag behind popups, bubbles, and notification shade.
-  - Enabled ART App Image Startup Cache (`dalvik.vm.use_app_image_startup_cache=true`), automatic background `speed-profile` AOT compilation for any newly installed `verify` user apps, `schedutil` `down_rate_limit_us=50000`, tuned `max_cached_processes=10` / LMKD headroom, and eMMC I/O latency tuning.
-  - Includes all `r29` System Updater (`v1830`), USAP RAM trim, and Play Services stability fixes.
-  - Stamped `ro.pixelos.build.version=18.0-20261227-r34` across `system`, `product`, and `vendor`.
+- **Mobile Data & Carrier APNs (`r93`):**
+  - Permanently patched `/system/product/etc/apns-conf.xml` with complete APNs for Banglalink (`47003`: `blweb`, `blmms`), Robi (`47002`: `internet`), Teletalk (`47004`: `gprs`), and Airtel (`47007`: `internet`) alongside Grameenphone (`47001`), plus automatic one-time APN restore (`carriers/restore`) on upgrade. Verified live on 4G LTE (`rmnet_data2` IPv6 + CLAT IPv4).
+- **Play Store Sign-In, WebView & Permanent Google Messages (`r84`–`r87`):**
+  - Replaced compressed `WebViewGoogle.apk.gz` + stub with uncompressed Google-signed Pixel 11 Pro XL `WebViewGoogle.apk` (`157.0.8103.50`, ARMv8.0-A safe) and patched `PackageAbiHelperImpl.maybeThrowExceptionForMultiArchCopy` in `services.jar` so 64-bit-only `multiArch` Pixel 11 Pro XL APKs derive `primaryCpuAbi=arm64-v8a` cleanly on 64+32-bit `daisy` (fixes "Replace Google Play Services" on sign-in, survives factory reset).
+  - Permanently baked official Pixel 11 Pro XL stable `PrebuiltBugle.apk` (Google Messages, `177 MB`) into `/system/product/priv-app/PrebuiltBugle/`.
+- **Loudspeaker & Call Echo Cancellation (`r91`–`r92`):**
+  - Enabled Qualcomm Hexagon DSP Fluence (`persist.vendor.audio.fluence.voicecall=true`, `voicerec=true`) while preserving stock calibrated single-mic loudspeaker AEC (`speaker=false`, ACDB `291`) without touching mic gain or speaker volume.
+- **Display Smoothness, Low-Latency Scheduler & Balanced RAM (`r88`–`r93`):**
+  - Restored native Qualcomm SDM hardware overlays (`persist.hwc.mdpcomp.enable=true`), disabled SurfaceFlinger transaction tracing, set Adreno 506 `default_pwrlevel=3` (`510 MHz` wakeup floor), tuned CFS low-latency scheduler (`6ms / 1.5ms / 1ms / 2.5ms`, `vm/stat_interval=10`), full `2.016 GHz` 400 ms `input_boost`, `dalvik.vm.dex2oat-Xmx=256m`, `max_cached_processes=12` backed by `2.56 GB` `lz4` ZRAM, and AOT `-m speed` compilation for `SystemUI`, `Pixel Launcher`, `Gboard`, `Gemini`, and `Settings`.
+- **Pixel 11 Pro XL `DP21.261204.009` Parity (`r44`–`r80`):**
+  - Full `kodiak` `DP21.261204.009` framework/SystemUI/Settings/Setup Wizard port with permanent Pixel 11 Pro XL wallpaper & 4-icon dock overlays, matched `DP21.261204.009` aconfig storage with numeric notification count badges (`enable_notification_count_badge`), `libu2.so` Gralloc2 hardware YouTube/video fix, and `Transition$KgWatchdog` long-idle unlock deadlock failsafe in `services.jar`.
+  - Stamped `ro.pixelos.build.version=18.0-20261229-kodiak-r93`.
 
 ### Included from Previous Releases
 
@@ -104,7 +100,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
 | **Pixel UI, Launcher & Boot** | Android 18 Pixel Launcher with native App Drawer Monet themed icons, working At a Glance, Lock Screen Shortcuts, 16 Pixel wallpapers, unmodified Google Messages, and a pure white 2026 Gradient "G" boot splash and boot animation. |
 | **Universal Recovery ZIP** | Static `aarch64` `update-binary` + bundled `busybox` with 512 MiB chunked images, direct active-slot flashing, eMMC SHA-256 readback verification, and OTA CMS signing matching `PixelOSRecovery_daisy.img`. |
 
-### How to Flash (`v18.0-20261227-r34`)
+### How to Flash (`v18.0-20261229-kodiak-r93`)
 
 - **Recovery / ADB Sideload:**
   1. Boot `PixelOSRecovery_daisy.img` (or OrangeFox / TWRP). If coming from another ROM, run **Format Data** first.
@@ -115,7 +111,7 @@ I built and tested this directly on my own Mi A2 Lite instead of cutting feature
   3. **A/B Recovery Note:** After `adb sideload` hits 100%, the phone automatically reboots back into recovery once so the updated slot settles. This is normal — just tap **Reboot system now**.
   4. Sign in to Google Play Store and install or update **Google Chrome** and **Files by Google**.
 - **Fastboot:** Extract `Google_PixelOS_Android18_daisy.zip` and run `flash_fastboot.sh` (Linux/macOS) or `flash_fastboot.bat` (Windows).
-- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `fbba3e266e012a652f14aeef5dba37f8bef897d03f9b2cdab438b173aee1d070`
+- **SHA-256 (`Google_PixelOS_Android18_daisy.zip`):** `97a473430dc3683f6d7653f47f7f34a102abe64a9073b2a0f0b4e4c69f12650b`
 - **Optional Root:** Never rooted by default. `Magisk-v31.1.apk` is included in the release assets if you want to root manually.
 
 <p align="center">
