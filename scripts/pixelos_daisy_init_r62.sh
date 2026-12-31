@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r92)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r93)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r92.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r93.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r92"
+log_msg "start uid=$(id -u) r93"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -47,6 +47,14 @@ case "$CUR_NET" in
         run_log settings put global preferred_network_mode2 9
         ;;
 esac
+
+# 1b. One-time dirty-flash APN restore from patched /system/product/etc/apns-conf.xml (clean factory resets load it natively)
+APN_MARKER="/data/local/tmp/.pixelos_r93_apn_restore"
+if [ ! -f "$APN_MARKER" ]; then
+    content delete --uri content://telephony/carriers/restore >/dev/null 2>&1 || true
+    touch "$APN_MARKER" 2>/dev/null || true
+    log_msg "r93 APN restore from apns-conf.xml complete"
+fi
 
 # 2. DeviceConfig sync lock + SystemUI ARMv8.0-safe overrides + one-time r64 stale-flag cleanup
 run_log device_config set_sync_disabled_for_tests persistent
@@ -389,8 +397,8 @@ setprop debug.pixelos.gpu_tuned 1 >/dev/null 2>&1 || true
 FP_PID=$(pidof android.hardware.biometrics.fingerprint-service.xiaomi 2>/dev/null || true)
 [ -n "$FP_PID" ] && renice -n -10 "$FP_PID" >/dev/null 2>&1 || true
 
-# Lightweight UI/input packages -> full -m speed AOT; 200MB+ heavy apps -> -m speed-profile AOT (native hot paths, capped at dalvik.vm.dex2oat-Xmx=256m)
-for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard; do
+# Lightweight UI/input/Settings packages -> full -m speed AOT; 200MB+ heavy apps -> -m speed-profile AOT (native hot paths, capped at dalvik.vm.dex2oat-Xmx=256m)
+for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard com.android.settings; do
     if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
         nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
     fi
@@ -402,5 +410,5 @@ for hpkg in com.google.android.googlequicksearchbox com.google.android.youtube c
 done
 
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r92 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r93 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r92"
+VERSION = "18.0-20261229-kodiak-r93"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -897,6 +897,64 @@ try:
             "system/etc/compatconfig/TeleService-platform-compat-config.xml",
             k_ts_compat,
         ))
+
+    # Patch system/product/etc/apns-conf.xml permanently to add missing Bangladesh carriers (Banglalink 47003, Robi 47002, Teletalk 47004, Airtel 47007)
+    apns_local = os.path.join(work, "apns-conf.xml")
+    subprocess.run(["debugfs", "-R", f"dump system/product/etc/apns-conf.xml {apns_local}", BASE_IMG],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    apns_txt = open(apns_local, "r", encoding="utf-8").read()
+    bd_apns = """
+  <apn carrier="Banglalink Internet"
+      mcc="470"
+      mnc="03"
+      apn="blweb"
+      type="default,supl,ia"
+      protocol="IPV4V6"
+      roaming_protocol="IP"
+  />
+  <apn carrier="Banglalink MMS"
+      mcc="470"
+      mnc="03"
+      apn="blmms"
+      mmsc="http://mmsc1:10021/mmsc/01"
+      mmsproxy="10.10.55.34"
+      mmsport="8799"
+      type="mms"
+      protocol="IP"
+  />
+  <apn carrier="Robi Internet"
+      mcc="470"
+      mnc="02"
+      apn="internet"
+      type="default,supl,ia"
+      protocol="IPV4V6"
+      roaming_protocol="IP"
+  />
+  <apn carrier="Teletalk Internet"
+      mcc="470"
+      mnc="04"
+      apn="gprs"
+      type="default,supl,ia"
+      protocol="IPV4V6"
+      roaming_protocol="IP"
+  />
+  <apn carrier="Airtel Internet"
+      mcc="470"
+      mnc="07"
+      apn="internet"
+      type="default,supl,ia"
+      protocol="IPV4V6"
+      roaming_protocol="IP"
+  />
+"""
+    if 'mnc="03"' not in apns_txt or 'apn="blweb"' not in apns_txt:
+        assert "</apns>" in apns_txt, "Invalid apns-conf.xml (missing </apns>)"
+        apns_txt = apns_txt.replace("</apns>", bd_apns + "</apns>", 1)
+        open(apns_local, "w", encoding="utf-8").write(apns_txt)
+        import xml.etree.ElementTree as ET
+        ET.parse(apns_local)
+        add_cmds.extend(dbg_write_cmds("system/product/etc/apns-conf.xml", apns_local))
+        print("[OK] Patched system/product/etc/apns-conf.xml with Banglalink (47003), Robi (47002), Teletalk (47004), Airtel (47007) APNs")
 
     # Rebuild PixelOSSystemUIOverlay.apk (priority 900) to:
     # 1) Keep left clock identical (4dp + 16dp = 20dp) while shifting right battery icon right (4dp + 2dp = 6dp)

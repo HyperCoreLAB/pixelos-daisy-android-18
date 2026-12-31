@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r92)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r93)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
@@ -6,6 +6,7 @@ on init
     setprop persist.hwc.mdpcomp.enable true
     setprop debug.sf.latch_unsignaled 1
     setprop debug.sf.disable_client_composition_cache 0
+    setprop debug.sf.enable_transaction_tracing false
     setprop ro.surface_flinger.max_frame_buffer_acquired_buffers 3
     setprop dalvik.vm.dex2oat-Xmx 256m
     setprop dalvik.vm.checkjni false
