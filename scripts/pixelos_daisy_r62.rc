@@ -1,4 +1,4 @@
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r91)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Boot & Performance RC (r92)
 
 on init
     setprop ro.surface_flinger.supports_background_blur 0
@@ -33,7 +33,7 @@ service pixelos_daisy_gboard /system/bin/pixelos_daisy_gboard.sh
 
 on post-fs-data
     setprop persist.vendor.audio.fluence.voicecall true
-    setprop persist.vendor.audio.fluence.speaker true
+    setprop persist.vendor.audio.fluence.speaker false
     setprop persist.vendor.audio.fluence.voicerec true
     stop traced
     stop traced_probes
