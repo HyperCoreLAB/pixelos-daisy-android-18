@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r95)
+# PixelOS Global Android 18 - Xiaomi Mi A2 Lite (daisy) Clean Init Script (r103)
 # Runs as user root (UID 0, u:r:shell:s0) oneshot after sys.boot_completed=1.
 
-LOGF="/data/local/tmp/pixelos_daisy_init_r95.log"
+LOGF="/data/local/tmp/pixelos_daisy_init_r103.log"
 : > "$LOGF" 2>/dev/null || true
 WARN_CNT=0
 
@@ -27,7 +27,7 @@ put_if_unset() {
     fi
 }
 
-log_msg "start uid=$(id -u) r95"
+log_msg "start uid=$(id -u) r103"
 
 # Wait up to 60s for user-0 CE storage before CE settings, QS tiles, and runtime grants
 CE_WAIT=0
@@ -114,18 +114,19 @@ run_log device_config override accessibility com.android.systemui.floating_menu_
 run_log device_config override notifications com.android.systemui.lockscreen_stack_height_layout_fix true
 run_log device_config override notifications com.android.systemui.notif_focusable_with_qs_open true
 
-# 3. Anti-thrash heavy-app multitasking profile: proactive kswapd headroom + 10 cached processes + ZRAM thrash guard
-run_log device_config put activity_manager max_cached_processes 10
-run_log device_config put activity_manager max_empty_time_millis 300000
-run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled true
-run_log device_config put activity_manager max_phantom_processes 32
+# 3. High-multitasking & instant-resume profile: 32 cached processes + 2h empty timeout + ZRAM-backed retention
+run_log device_config put activity_manager max_cached_processes 32
+run_log device_config put activity_manager max_empty_time_millis 7200000
+run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled false
+run_log device_config put activity_manager bg_current_drain_monitor_enabled false
+run_log device_config put activity_manager max_phantom_processes 64
 run_log device_config put jobscheduler fc_applied_min_delay_ms 60000
 run_log device_config put activity_manager_native_boot use_freezer false
 run_log device_config put lmkd_native use_psi false
 run_log device_config put lmkd_native kill_heaviest_task false
-run_log device_config put lmkd_native swap_util_max 85
-run_log device_config put lmkd_native swap_free_low_percentage 10
-run_log device_config put runtime_native_boot usap_pool_enabled false
+run_log device_config put lmkd_native swap_util_max 95
+run_log device_config put lmkd_native swap_free_low_percentage 5
+run_log device_config put runtime_native_boot usap_pool_enabled true
 run_log device_config put runtime_native use_app_image_startup_cache true
 
 # 4. IPS LCD Doze/black-screen fix + Display, Blur, Power, Badges & Gestures
@@ -157,8 +158,8 @@ run_log settings put global enable_freeform_support 1
 run_log settings put global enable_non_resizable_multi_window 1
 run_log settings put global wifi_scan_always_enabled 0
 run_log settings put global ble_scan_always_enabled 0
-run_log settings put global adaptive_battery_management_enabled 1
-run_log settings put global app_standby_enabled 1
+run_log settings put global adaptive_battery_management_enabled 0
+run_log settings put global app_standby_enabled 0
 run_log settings put global wifi_power_save 0
 run_log settings put secure charging_sounds_enabled 1
 run_log settings put secure adaptive_charging_visible 1
@@ -169,7 +170,7 @@ run_log settings put secure long_press_power_for_assistant 1
 run_log settings put global window_animation_scale 1.0
 run_log settings put global transition_animation_scale 1.0
 run_log settings put global animator_duration_scale 1.0
-run_log settings put global device_idle_constants light_after_inactive_to=60000,light_pre_idle_to=180000,light_idle_to=300000,light_max_idle_to=900000,inactive_to=900000,sensing_to=0,locating_to=0,idle_after_inactive_to=900000
+run_log settings put global device_idle_constants light_after_inactive_to=300000,light_pre_idle_to=300000,light_idle_to=300000,light_max_idle_to=900000,inactive_to=1800000,sensing_to=0,locating_to=0,idle_after_inactive_to=1800000
 
 put_if_unset global device_name "Pixel 11 Pro XL"
 put_if_unset secure bluetooth_name "Pixel 11 Pro XL"
@@ -368,7 +369,7 @@ if pm path com.google.android.inputmethod.latin >/dev/null 2>&1; then
     fi
 fi
 
-for core_pkg in com.google.android.gms com.google.android.gsf com.android.vending com.google.android.googlequicksearchbox com.google.android.apps.bard com.google.android.apps.wallpaper com.google.android.inputmethod.latin org.pixelos.daisy.updater; do
+for core_pkg in com.google.android.gms com.google.android.gsf com.android.vending com.google.android.googlequicksearchbox com.google.android.apps.bard com.google.android.apps.wallpaper com.google.android.inputmethod.latin org.pixelos.daisy.updater com.google.android.apps.messaging com.google.android.gm com.whatsapp com.facebook.orca org.telegram.messenger; do
     if pm path "$core_pkg" >/dev/null 2>&1; then
         cmd app_hibernation set-state "$core_pkg" false >/dev/null 2>&1 || true
         am set-standby-bucket "$core_pkg" active >/dev/null 2>&1 || true
@@ -397,18 +398,24 @@ setprop debug.pixelos.gpu_tuned 1 >/dev/null 2>&1 || true
 FP_PID=$(pidof android.hardware.biometrics.fingerprint-service.xiaomi 2>/dev/null || true)
 [ -n "$FP_PID" ] && renice -n -10 "$FP_PID" >/dev/null 2>&1 || true
 
-# Core UI/input/Settings packages -> full -m speed AOT; ALL 3rd-party user apps -> generic -m speed-profile AOT (no app-specific hardcoding, capped at dalvik.vm.dex2oat-Xmx=256m)
+# Core UI/input/Settings packages -> full -m speed AOT; 3rd-party user apps -> one-time -m speed-profile pass (never re-runs on every reboot)
 for spkg in com.android.systemui com.google.android.apps.nexuslauncher com.google.android.inputmethod.latin com.google.android.apps.bard com.android.settings; do
     if pm path "$spkg" >/dev/null 2>&1 && ! dumpsys package "$spkg" 2>/dev/null | grep -qE "status=speed(\]| )"; then
         nice -n 10 cmd package compile -m speed "$spkg" >/dev/null 2>&1 || true
     fi
 done
-for upkg in $(pm list packages -3 2>/dev/null | sed 's/^package://'); do
-    if dumpsys package "$upkg" 2>/dev/null | grep -qE "status=(verify|quicken|extract)(\]| )"; then
-        nice -n 15 cmd package compile -m speed-profile "$upkg" >/dev/null 2>&1 || true
-    fi
-done
+AOT3_MARKER="/data/local/tmp/.pixelos_r97_aot3_done"
+if [ ! -f "$AOT3_MARKER" ]; then
+    touch "$AOT3_MARKER" 2>/dev/null || true
+    for upkg in $(pm list packages -3 2>/dev/null | sed 's/^package://'); do
+        if dumpsys package "$upkg" 2>/dev/null | grep -qE "status=(verify|quicken|extract)(\]| )"; then
+            nice -n 15 cmd package compile -m speed-profile "$upkg" >/dev/null 2>&1 || true
+        fi
+    done
+fi
 
+run_log device_config put activity_manager bg_current_drain_auto_restrict_abusive_apps_enabled false
+run_log device_config put activity_manager bg_current_drain_monitor_enabled false
 log_msg "done warnings=$WARN_CNT"
-log -t pixelos_daisy_init "r95 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
+log -t pixelos_daisy_init "r103 init complete (warnings=$WARN_CNT, ce_wait=${CE_WAIT}s)"
 exit 0

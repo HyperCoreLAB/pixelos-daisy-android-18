@@ -44,7 +44,7 @@ ZIPALIGN = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/zipalign")
 APKSIGNER = os.path.expanduser("~/Android/Sdk/build-tools/36.0.0/apksigner")
 ANDROID_JAR = os.path.expanduser("~/Android/Sdk/platforms/android-38.0-beta1/android.jar")
 KEYSTORE = os.path.join(ROOT, "scripts/pixelos_overlay_test.keystore")
-VERSION = "18.0-20261229-kodiak-r95"
+VERSION = "18.0-20261229-kodiak-r103"
 APKTOOL_JAR = "/home/riajul/rom_build/tools/apktool_3.0.3.jar"
 
 for p in (BASE_IMG, f"{GSI}/framework/services.jar", f"{KODIAK}/system_ext/priv-app/SettingsGoogle"):
@@ -593,18 +593,18 @@ try:
     run_debugfs(OUT_IMG, ac_cmds)
     print("[OK] Installed matched DP21.261204.009 kodiak aconfig + enabled com.android.launcher3.enable_notification_count_badge @ 0x32")
 
-    # Preserve daisy's Camera HAL 2.4 cameraserver + private libgu1.so copy of daisy libgui.so
-    # so cameraserver links DisplayEventReceiver::getLatestVsyncEventData while rest of OS uses DP21.261204.009 libgui.so!
+    # Preserve daisy's Camera HAL 2.4 cameraserver + 2.5KB ARMv8.0-A libgu1.so shim (DT_NEEDED: libgui.so)
+    # so cameraserver resolves all 46 Surface/IGraphicBufferProducer symbols directly from Android 18 libgui.so
+    # (fixes black/frozen 9-frame camera viewfinder & IProducerListener UNKNOWN_TRANSACTION -74) while keeping
+    # Camera HAL 2.4 + SystemUI Flashlight crash-free!
     daisy_cam = os.path.join(work, "cameraserver")
-    daisy_libgu1 = os.path.join(work, "libgu1.so")
+    daisy_libgu1 = os.path.join(ROOT, "scripts/libgu1_shim.so")
+    assert os.path.isfile(daisy_libgu1), f"Missing {daisy_libgu1}"
     subprocess.run(["debugfs", "-R", f'dump system/bin/cameraserver "{daisy_cam}"', BASE_IMG], check=True, capture_output=True)
-    subprocess.run(["debugfs", "-R", f'dump system/lib64/libgui.so "{daisy_libgu1}"', BASE_IMG], check=True, capture_output=True)
     cam_bytes = open(daisy_cam, "rb").read()
     assert b"libgui.so\x00" in cam_bytes, "libgui.so DT_NEEDED not found in daisy cameraserver"
     open(daisy_cam, "wb").write(cam_bytes.replace(b"libgui.so\x00", b"libgu1.so\x00"))
-    gu1_bytes = open(daisy_libgu1, "rb").read()
-    open(daisy_libgu1, "wb").write(gu1_bytes.replace(b"libgui.so\x00", b"libgu1.so\x00"))
-    print("[OK] Patched daisy cameraserver DT_NEEDED libgui.so -> libgu1.so (Camera HAL 2.4 preserved!)")
+    print("[OK] Patched daisy cameraserver DT_NEEDED libgui.so -> libgu1.so (2.5KB Android 18 libgui.so shim!)")
 
     rm_paths = [
         "system/framework",
@@ -1279,6 +1279,15 @@ try:
             ("pm.dexopt.bg-dexopt", "speed-profile"),
             ("net.tcp.buffersize.wifi", "524288,1048576,4194304,262144,524288,2097152"),
             ("net.tcp.buffersize.lte", "524288,1048576,2097152,262144,524288,1048576"),
+            ("debug.sf.enable_hwc_vds", "0"),
+            ("dalvik.vm.heaptargetutilization", "0.70"),
+            ("dalvik.vm.heapmaxfree", "16m"),
+            ("ro.sys.fw.bg_apps_limit", "32"),
+            ("ro.vendor.qti.sys.fw.bg_apps_limit", "32"),
+            ("ro.lmk.swap_util_max", "95"),
+            ("ro.lmk.swap_free_low_percentage", "5"),
+            ("ro.lmk.thrashing_limit", "50"),
+            ("ro.lmk.thrashing_limit_decay", "15"),
         ):
             if re.search(rf"^{re.escape(k)}=", txt, flags=re.M):
                 txt = re.sub(rf"^{re.escape(k)}=.*$", f"{k}={v}", txt, flags=re.M)
